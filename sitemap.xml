@@ -4,7 +4,16 @@
   <url>
     <loc>https://blog.jimmyho.net/about/</loc>
     
-    <lastmod>2026-07-19</lastmod>
+    <lastmod>2026-12-24</lastmod>
+    
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  
+  <url>
+    <loc>https://blog.jimmyho.net/2026/12/24/f2fs-fscrypt-encryption/</loc>
+    
+    <lastmod>2026-12-24</lastmod>
     
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
@@ -58,7 +67,7 @@
 
   <url>
     <loc>https://blog.jimmyho.net/</loc>
-    <lastmod>2026-07-19</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>

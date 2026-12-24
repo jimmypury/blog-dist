@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="本文以 Linux 主线中 fscrypt、F2FS 与 blk-crypto 的通用实现为主线，源码路径以 Linux 6.12 及之后的命名为参考。不同内核版本、厂商分支和 UFS&#x2F;eMMC 控制器的函数名、能力位和硬件密钥管理接口可能不同，文中的行号不作为稳定 API。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="F2FS fscrypt：文件级加密的软硬件加解密流程">
+<meta property="og:url" content="https://blog.jimmyho.net/2026/12/24/f2fs-fscrypt-encryption/">
+<meta property="og:site_name" content="Jimmy&#39;s Blog">
+<meta property="og:description" content="本文以 Linux 主线中 fscrypt、F2FS 与 blk-crypto 的通用实现为主线，源码路径以 Linux 6.12 及之后的命名为参考。不同内核版本、厂商分支和 UFS&#x2F;eMMC 控制器的函数名、能力位和硬件密钥管理接口可能不同，文中的行号不作为稳定 API。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://blog.jimmyho.net/uploads/2026/07/fscrypt-f2fs-architecture.svg">
+<meta property="article:published_time" content="2026-12-24T07:36:04.000Z">
+<meta property="article:modified_time" content="2026-12-24T07:36:04.000Z">
+<meta property="article:author" content="Jimmy Ho">
+<meta property="article:tag" content="F2FS">
+<meta property="article:tag" content="Kernel">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="fscrypt">
+<meta property="article:tag" content="存储">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://blog.jimmyho.net/uploads/2026/07/fscrypt-f2fs-architecture.svg">
+    
+    
+    
+      <link rel="canonical" href="https://blog.jimmyho.net/2026/12/24/f2fs-fscrypt-encryption/">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/images/favicon.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/images/favicon-192x192.png" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+        
+      
+    
+    <!-- title -->
+    <title>F2FS fscrypt：文件级加密的软硬件加解密流程</title>
+    <script>
+      (function() {
+        var theme = 'dark';
+        try {
+          theme = localStorage.getItem('cactus-theme') || 'dark';
+        } catch (error) {}
+        document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+      }());
+    </script>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/css/style.css">
+
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+		<script type="text/x-mathjax-config">
+		  MathJax.Hub.Config({
+			tex2jax: {
+			  skipTags: ['script', 'noscript', 'style', 'textarea', 'pre'],
+			  inlineMath: [['$','$']]
+			}
+		  });
+		</script>
+		<script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML' async></script>
+	
+<meta name="generator" content="Hexo 8.1.2"><!-- post-notices:style -->
+<style>
+.post-notice {
+  margin: 0 0 1.2em;
+  padding: 0.85em 1em;
+  border-left: 4px solid #d97706;
+  background: #fff7ed;
+  color: #7c2d12;
+  line-height: 1.7;
+}
+.post-notice p {
+  margin: 0;
+}
+.post-notice + .post-notice {
+  margin-top: -0.45em;
+}
+</style>
+</head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  
+  <div id="toc">
+    <ol class="toc">
+      <li class="toc-item toc-level-1 toc-post-title">
+        <a class="toc-link" href="#post-title"><span class="toc-text">F2FS fscrypt：文件级加密的软硬件加解密流程</span></a>
+        
+          <div class="toc-post-children">
+      <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-%E5%85%88%E5%BB%BA%E7%AB%8B%E6%95%B4%E4%BD%93%E6%A8%A1%E5%9E%8B"><span class="toc-number">1.</span> <span class="toc-text">1. 先建立整体模型</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E5%8A%A0%E5%AF%86%E5%AF%B9%E8%B1%A1%E3%80%81%E6%A8%A1%E5%BC%8F%E4%B8%8E-data-unit"><span class="toc-number">2.</span> <span class="toc-text">2. 加密对象、模式与 data unit</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-IV%E3%80%81nonce%E3%80%81DUN-%E5%88%B0%E5%BA%95%E5%88%86%E5%88%AB%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">2.1.</span> <span class="toc-text">2.1 IV、nonce、DUN 到底分别是什么</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-F2FS-%E5%A6%82%E4%BD%95%E6%8E%A5%E5%85%A5-fscrypt"><span class="toc-number">3.</span> <span class="toc-text">3. F2FS 如何接入 fscrypt</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-%E5%AF%86%E9%92%A5%E5%B1%82%E6%AC%A1%EF%BC%9Amaster-key%E3%80%81derived-key-%E4%B8%8E-data-key"><span class="toc-number">4.</span> <span class="toc-text">4. 密钥层次：master key、derived key 与 data key</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-fscrypt-prepared-key"><span class="toc-number">4.1.</span> <span class="toc-text">4.1 fscrypt_prepared_key</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-2-raw-key-%E4%B8%8E-hardware-wrapped-key"><span class="toc-number">4.2.</span> <span class="toc-text">4.2 raw key 与 hardware-wrapped key</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-%E7%94%A8%E6%88%B7%E7%A9%BA%E9%97%B4%E5%AF%86%E9%92%A5%E7%AE%A1%E7%90%86"><span class="toc-number">5.</span> <span class="toc-text">5. 用户空间密钥管理</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#6-%E7%AD%96%E7%95%A5%E8%AE%BE%E7%BD%AE%E4%B8%8E%E7%BB%A7%E6%89%BF"><span class="toc-number">6.</span> <span class="toc-text">6. 策略设置与继承</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#7-%E8%BD%AF%E4%BB%B6%E5%8A%A0%E5%AF%86%E8%B7%AF%E5%BE%84%EF%BC%9ACPU-%E6%89%A7%E8%A1%8C-Crypto-API"><span class="toc-number">7.</span> <span class="toc-text">7. 软件加密路径：CPU 执行 Crypto API</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#7-1-%E5%86%99%E8%B7%AF%E5%BE%84"><span class="toc-number">7.1.</span> <span class="toc-text">7.1 写路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#7-2-%E8%AF%BB%E8%B7%AF%E5%BE%84"><span class="toc-number">7.2.</span> <span class="toc-text">7.2 读路径</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#8-%E7%A1%AC%E4%BB%B6-inline-crypto-%E8%B7%AF%E5%BE%84%EF%BC%9Ablk-crypto-ICE-UFSHCI"><span class="toc-number">8.</span> <span class="toc-text">8. 硬件 inline crypto 路径：blk-crypto + ICE&#x2F;UFSHCI</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#8-1-%E5%86%99%E8%B7%AF%E5%BE%84"><span class="toc-number">8.1.</span> <span class="toc-text">8.1 写路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-2-%E8%AF%BB%E8%B7%AF%E5%BE%84"><span class="toc-number">8.2.</span> <span class="toc-text">8.2 读路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-3-keyslot-%E5%A6%82%E4%BD%95%E5%B7%A5%E4%BD%9C"><span class="toc-number">8.3.</span> <span class="toc-text">8.3 keyslot 如何工作</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#9-IV-DUN-%E7%AD%96%E7%95%A5%E4%B8%8E%E2%80%9C%E4%B8%80%E6%96%87%E4%B8%80%E5%AF%86%E2%80%9D"><span class="toc-number">9.</span> <span class="toc-text">9. IV&#x2F;DUN 策略与“一文一密”</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#10-GC-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%90%AC%E7%A7%BB%E5%AF%86%E6%96%87"><span class="toc-number">10.</span> <span class="toc-text">10. GC 为什么可以直接搬移密文</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#11-UFS%E3%80%81ICE-%E4%B8%8E%E5%8E%82%E5%95%86%E5%AE%9E%E7%8E%B0"><span class="toc-number">11.</span> <span class="toc-text">11. UFS、ICE 与厂商实现</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#11-1-%E6%A0%87%E5%87%86-UFSHCI"><span class="toc-number">11.1.</span> <span class="toc-text">11.1 标准 UFSHCI</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#11-2-Qualcomm-ICE"><span class="toc-number">11.2.</span> <span class="toc-text">11.2 Qualcomm ICE</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#11-3-MediaTek-%E4%B8%8E%E5%85%B6%E4%BB%96%E5%B9%B3%E5%8F%B0"><span class="toc-number">11.3.</span> <span class="toc-text">11.3 MediaTek 与其他平台</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#12-%E4%BB%8E%E7%94%A8%E6%88%B7-ioctl-%E5%88%B0%E4%B8%80%E6%AC%A1-read-write"><span class="toc-number">12.</span> <span class="toc-text">12. 从用户 ioctl 到一次 read&#x2F;write</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#13-%E6%BA%90%E7%A0%81%E9%98%85%E8%AF%BB%E7%B4%A2%E5%BC%95"><span class="toc-number">13.</span> <span class="toc-text">13. 源码阅读索引</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#14-%E5%B0%8F%E7%BB%93"><span class="toc-number">14.</span> <span class="toc-text">14. 小结</span></a></li></ol>
+          </div>
+        
+      </li>
+    </ol>
+  </div>
+</div>
+
+    
+    <div class="content index py4  post-content-shell">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 id="post-title" class="posttitle p-name" itemprop="name headline">
+        F2FS fscrypt：文件级加密的软硬件加解密流程
+    </h1>
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">Jimmy Ho</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-24T07:36:04.000Z" class="dt-published" itemprop="datePublished">2026-12-24</time>
+        
+        (Updated: <time datetime="2026-12-24T07:36:04.000Z" class="dt-updated" itemprop="dateModified">2026-12-24</time>)
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/%E8%AE%A1%E7%AE%97%E6%9C%BA/">计算机</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/F2FS/" rel="tag">F2FS</a>, <a class="p-category" href="/tags/Kernel/" rel="tag">Kernel</a>, <a class="p-category" href="/tags/Linux/" rel="tag">Linux</a>, <a class="p-category" href="/tags/fscrypt/" rel="tag">fscrypt</a>, <a class="p-category" href="/tags/%E5%AD%98%E5%82%A8/" rel="tag">存储</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <!-- post-notices:start -->
+<div class="note note-warning post-notice post-notice-ai">
+  <p>本文由 AI 生成，内容可能存在错误或不准确之处，请结合可靠来源核验后再作参考。</p>
+</div>
+<!-- post-notices:end -->
+<blockquote class="markdown-alert markdown-alert-note"><p class="markdown-alert-title">NOTE</p><p>本文以 Linux 主线中 fscrypt、F2FS 与 blk-crypto 的通用实现为主线，源码路径以 Linux 6.12 及之后的命名为参考。不同内核版本、厂商分支和 UFS&#x2F;eMMC 控制器的函数名、能力位和硬件密钥管理接口可能不同，文中的行号不作为稳定 API。</p>
+</blockquote>
+<span id="more"></span>
+
+<p>fscrypt 是 Linux 的文件级加密框架（File-Based Encryption，FBE）。它把加密策略和加密上下文接入 VFS 与具体文件系统，使应用仍然通过普通的 <code>open()</code>、<code>read()</code>、<code>write()</code> 访问文件，而文件内容和文件名在存储介质上以密文存在。</p>
+<p>这篇文章关注一个问题：<strong>同一套 fscrypt 逻辑，如何分别走 CPU 软件加密和存储控制器硬件 inline encryption？</strong> 理解这条链路，需要同时看四件事：策略与 nonce、密钥派生、每个 data unit 的 IV&#x2F;DUN，以及 F2FS 如何提交 bio。</p>
+<p><img src="/uploads/2026/07/fscrypt-f2fs-architecture.svg" alt="F2FS fscrypt 软件与硬件加解密总体架构"></p>
+<h2 id="1-先建立整体模型"><a href="#1-先建立整体模型" class="headerlink" title="1. 先建立整体模型"></a>1. 先建立整体模型</h2><p>fscrypt 的职责可以分成三层：</p>
+<ul>
+<li><strong>策略层</strong>：目录上的加密策略决定内容模式、文件名模式、主密钥标识和 IV 相关标志。</li>
+<li><strong>密钥层</strong>：用户注入 master key，fscrypt 再派生文件或模式使用的 data key，并准备成软件 transform 或 <code>blk_crypto_key</code>。</li>
+<li><strong>数据层</strong>：文件被划分为固定大小的 data unit。软件路径把 IV 交给 Crypto API；硬件路径把同一位置语义编码成 DUN，随 bio 传给块层。</li>
+</ul>
+<p>因此，软件和硬件路径的差异主要在“加密执行位置”，而不是在文件系统如何定位数据：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>软件路径</th>
+<th>inline crypto 路径</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>执行位置</td>
+<td>CPU 的 Crypto API</td>
+<td>blk-crypto + 存储控制器&#x2F;ICE</td>
+</tr>
+<tr>
+<td>F2FS 写入页</td>
+<td>通常需要密文 bounce page</td>
+<td>直接提交明文页，由设备写入前加密</td>
+</tr>
+<tr>
+<td>F2FS 读路径</td>
+<td>bio 完成后由 fscrypt 解密</td>
+<td>设备返回前完成解密；无硬件时可由 blk-crypto-fallback 完成</td>
+</tr>
+<tr>
+<td>文件名</td>
+<td>fscrypt 文件系统层处理</td>
+<td>仍由 fscrypt 文件系统层处理</td>
+</tr>
+<tr>
+<td>硬件要求</td>
+<td>无</td>
+<td>设备必须支持所需算法、数据单元大小和 DUN 宽度</td>
+</tr>
+<tr>
+<td>GC</td>
+<td>可解密后重写，也可在满足条件时直接搬移密文</td>
+<td>通过不设置 crypto context 直接搬移密文</td>
+</tr>
+</tbody></table>
+<p>“硬件加密”并不意味着所有加密都跑到 UFS 或 eMMC：inline crypto 通常只处理普通文件的数据块；目录项中的文件名加密仍然发生在 fscrypt 文件系统层。</p>
+<h2 id="2-加密对象、模式与-data-unit"><a href="#2-加密对象、模式与-data-unit" class="headerlink" title="2. 加密对象、模式与 data unit"></a>2. 加密对象、模式与 data unit</h2><p>文件内容和文件名是两类不同对象。内容需要支持随机读写，通常以文件系统块为 data unit；文件名需要保持目录项可管理，并使用 CTS、HCTR2 等适合变长字符串的模式。</p>
+<p>常见模式可以这样理解：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>Crypto API 名称</th>
+<th align="right">密钥长度</th>
+<th>典型用途</th>
+<th>inline crypto</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AES-256-XTS</td>
+<td><code>xts(aes)</code></td>
+<td align="right">64 B</td>
+<td>文件内容</td>
+<td>常见硬件支持</td>
+</tr>
+<tr>
+<td>AES-256-CTS</td>
+<td><code>cts(cbc(aes))</code></td>
+<td align="right">32 B</td>
+<td>文件名</td>
+<td>通常不支持</td>
+</tr>
+<tr>
+<td>AES-128-CBC-ESSIV</td>
+<td><code>essiv(cbc(aes),sha256)</code></td>
+<td align="right">16 B</td>
+<td>内容兼容模式</td>
+<td>部分设备支持</td>
+</tr>
+<tr>
+<td>AES-128-CTS</td>
+<td><code>cts(cbc(aes))</code></td>
+<td align="right">16 B</td>
+<td>文件名</td>
+<td>通常不支持</td>
+</tr>
+<tr>
+<td>SM4-XTS</td>
+<td><code>xts(sm4)</code></td>
+<td align="right">32 B</td>
+<td>国密内容模式</td>
+<td>取决于硬件</td>
+</tr>
+<tr>
+<td>SM4-CTS</td>
+<td><code>cts(cbc(sm4))</code></td>
+<td align="right">16 B</td>
+<td>国密文件名模式</td>
+<td>通常不支持</td>
+</tr>
+<tr>
+<td>Adiantum</td>
+<td><code>adiantum(xchacha12,aes)</code></td>
+<td align="right">32 B</td>
+<td>无 AES 加速器的内容&#x2F;文件名</td>
+<td>部分硬件支持</td>
+</tr>
+<tr>
+<td>AES-256-HCTR2</td>
+<td><code>hctr2(aes)</code></td>
+<td align="right">32 B</td>
+<td>新版文件名加密</td>
+<td>通常不支持</td>
+</tr>
+</tbody></table>
+<p>这里的“默认”需要谨慎理解：具体模式由目录的 encryption policy 决定，不能把 AES-256-XTS&#x2F;AES-256-CTS 当成所有设备和所有策略的绝对默认值。内容模式必须满足随机访问和密文等长等约束；文件名模式还必须能处理可变长度输入。</p>
+<h3 id="2-1-IV、nonce、DUN-到底分别是什么"><a href="#2-1-IV、nonce、DUN-到底分别是什么" class="headerlink" title="2.1 IV、nonce、DUN 到底分别是什么"></a>2.1 IV、nonce、DUN 到底分别是什么</h3><p>这三个词经常被混在一起，但它们处于不同层次：</p>
+<ul>
+<li><strong>data unit</strong>：加密的最小数据粒度，通常是 4 KiB 文件系统块。<code>ci_data_unit_bits</code> 记录其大小的对数。</li>
+<li><strong>data unit index</strong>：文件内第几个 data unit，是位置计算的输入。</li>
+<li><strong>IV</strong>：软件 Crypto API 使用的初始化&#x2F; tweak 输入，由策略、inode、文件 nonce 和 data unit index 按模式计算得到，不需要单独写入磁盘。</li>
+<li><strong>nonce</strong>：每个加密 inode 的 16 字节随机值，保存在 encryption context 中。它常用于 per-file key 派生，或在 DIRECT_KEY 等策略中参与区分文件。</li>
+<li><strong>DUN</strong>：Data Unit Number。inline crypto 接口把位置编码成一个或多个 <code>u64</code>，作为硬件的 IV&#x2F;tweak 输入。它和软件路径的 IV 表达同一类位置信息，但不是简单地把任意 IV 字节串机械改名。</li>
+</ul>
+<p>一句话串起来就是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">文件 → data unit → data unit index → 按策略生成 IV 或 DUN</span><br><span class="line">     → 配合 data key → AES-XTS / 其他内容模式 → 密文</span><br></pre></td></tr></table></figure>
+
+<h2 id="3-F2FS-如何接入-fscrypt"><a href="#3-F2FS-如何接入-fscrypt" class="headerlink" title="3. F2FS 如何接入 fscrypt"></a>3. F2FS 如何接入 fscrypt</h2><p>文件系统通过 <code>struct fscrypt_operations</code> 声明能力，并提供读取、写入 encryption context 的回调。F2FS 的实现位于 <code>fs/f2fs/super.c</code>，核心回调包括：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">const</span> <span class="class"><span class="keyword">struct</span> <span class="title">fscrypt_operations</span> <span class="title">f2fs_cryptops</span> =</span> &#123;</span><br><span class="line">    .needs_bounce_pages = <span class="number">1</span>,</span><br><span class="line">    .has_32bit_inodes = <span class="number">1</span>,</span><br><span class="line">    .supports_subblock_data_units = <span class="number">1</span>,</span><br><span class="line">    .legacy_key_prefix = <span class="string">&quot;f2fs:&quot;</span>,</span><br><span class="line">    .get_context = f2fs_get_context,</span><br><span class="line">    .set_context = f2fs_set_context,</span><br><span class="line">    .get_devices = f2fs_get_devices,</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>这张表不是“加密算法表”，而是 F2FS 与 fscrypt 之间的契约：</p>
+<ul>
+<li><code>get_context</code> &#x2F; <code>set_context</code> 让 fscrypt 能从 F2FS xattr 读取和持久化加密上下文。</li>
+<li><code>needs_bounce_pages</code> 告诉 fscrypt，软件写路径是否需要额外的密文页。</li>
+<li><code>has_32bit_inodes</code> 和 <code>supports_subblock_data_units</code> 会影响可用的 IV&#x2F;DUN 策略。</li>
+<li><code>get_devices</code> 用于多设备 F2FS 检查底层设备是否具备一致的 inline crypto 能力。</li>
+</ul>
+<p>运行时，每个加密 inode 都有一个 <code>fscrypt_inode_info</code>，挂在 <code>inode-&gt;i_crypt_info</code> 上：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">fscrypt_inode_info</span> &#123;</span></span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">fscrypt_prepared_key</span> <span class="title">ci_enc_key</span>;</span></span><br><span class="line">    u8 ci_owns_key : <span class="number">1</span>;</span><br><span class="line">    u8 ci_inlinecrypt : <span class="number">1</span>;</span><br><span class="line">    u8 ci_data_unit_bits;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">fscrypt_mode</span> *<span class="title">ci_mode</span>;</span></span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">inode</span> *<span class="title">ci_inode</span>;</span></span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">fscrypt_master_key</span> *<span class="title">ci_master_key</span>;</span></span><br><span class="line">    <span class="class"><span class="keyword">union</span> <span class="title">fscrypt_policy</span> <span class="title">ci_policy</span>;</span></span><br><span class="line">    u8 ci_nonce[FSCRYPT_FILE_NONCE_SIZE];</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>其中 <code>ci_inlinecrypt</code> 决定数据 I&#x2F;O 是否交给 inline crypto；<code>ci_enc_key</code> 则统一表示两种实现：软件路径保存 Crypto API transform，硬件路径保存 <code>blk_crypto_key</code>。</p>
+<h2 id="4-密钥层次：master-key、derived-key-与-data-key"><a href="#4-密钥层次：master-key、derived-key-与-data-key" class="headerlink" title="4. 密钥层次：master key、derived key 与 data key"></a>4. 密钥层次：master key、derived key 与 data key</h2><p>fscrypt 不是把用户传入的 master key 直接拿来加密每个数据块，而是使用分层密钥：</p>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Master Encryption Key</td>
+<td>用户或系统注入的根密钥，只作为派生输入，不直接加密文件数据</td>
+</tr>
+<tr>
+<td>Derived Key</td>
+<td>通过 v2 的 HKDF-SHA512 按用途派生出的中间密钥，例如内容、文件名、目录哈希等用途</td>
+</tr>
+<tr>
+<td>Data Encryption Key</td>
+<td>最终交给 Crypto API 或 blk-crypto 的内容密钥</td>
+</tr>
+</tbody></table>
+<p>v2 策略中，文件的 nonce 会参与 per-file key 的派生；DIRECT_KEY、<code>IV_INO_LBLK_64</code> 和 <code>IV_INO_LBLK_32</code> 等策略则可能使用按模式共享的 key，并把文件或 inode 信息放入 IV&#x2F;DUN。<strong>是否“一文一密”取决于策略，不能只看是否启用了硬件加密。</strong></p>
+<h3 id="4-1-fscrypt-prepared-key"><a href="#4-1-fscrypt-prepared-key" class="headerlink" title="4.1 fscrypt_prepared_key"></a>4.1 <code>fscrypt_prepared_key</code></h3><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">fscrypt_prepared_key</span> &#123;</span></span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">crypto_sync_skcipher</span> *<span class="title">tfm</span>;</span> <span class="comment">/* 软件路径 */</span></span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">blk_crypto_key</span> *<span class="title">blk_key</span>;</span>    <span class="comment">/* inline crypto 路径 */</span></span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>同一时刻通常只有一个字段有效。这样上层的 IV 生成、page&#x2F;bio 遍历逻辑可以复用，而具体的加密执行交给对应实现。</p>
+<h3 id="4-2-raw-key-与-hardware-wrapped-key"><a href="#4-2-raw-key-与-hardware-wrapped-key" class="headerlink" title="4.2 raw key 与 hardware-wrapped key"></a>4.2 raw key 与 hardware-wrapped key</h3><p>通过 <code>FS_IOC_ADD_ENCRYPTION_KEY</code> 注入的 master key 可以来自用户空间的 raw bytes，也可以通过 Linux keyring 引用。支持硬件封装密钥的平台还可以传入不透明的 wrapped blob：</p>
+<ul>
+<li>raw key 可能短暂存在于内核内存，然后被派生或编程到硬件 keyslot。</li>
+<li>wrapped key 本身不是明文数据密钥，内核把它交给底层硬件密钥管理接口，由安全世界或硬件解包并编程 keyslot。</li>
+<li>某些平台能从 wrapped key 派生一个 software secret，供目录哈希等非数据加密用途使用；这个 secret 不等于明文 data key。</li>
+</ul>
+<p>wrapped key 的可用性是平台能力，不是 fscrypt 在所有设备上的通用保证。必须同时满足内核、blk-crypto profile、控制器驱动和安全固件的支持。</p>
+<h2 id="5-用户空间密钥管理"><a href="#5-用户空间密钥管理" class="headerlink" title="5. 用户空间密钥管理"></a>5. 用户空间密钥管理</h2><p>F2FS 的 ioctl 入口最终委托给 fscrypt keyring 代码。常用接口如下：</p>
+<table>
+<thead>
+<tr>
+<th>ioctl</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>FS_IOC_ADD_ENCRYPTION_KEY</code></td>
+<td>添加或声明一个 master key</td>
+</tr>
+<tr>
+<td><code>FS_IOC_REMOVE_ENCRYPTION_KEY</code></td>
+<td>移除当前用户对该 key 的 claim</td>
+</tr>
+<tr>
+<td><code>FS_IOC_REMOVE_ENCRYPTION_KEY_ALL_USERS</code></td>
+<td>特权用户移除所有用户的 claim</td>
+</tr>
+<tr>
+<td><code>FS_IOC_GET_ENCRYPTION_KEY_STATUS</code></td>
+<td>查询 key 是否存在、是否可用及用户数</td>
+</tr>
+</tbody></table>
+<p>添加 key 时，fscrypt 会校验 key specifier 和保留字段，取得 raw&#x2F;wrapped secret，计算或校验 v2 identifier，然后把 master key 放入当前超级块的 key 集合。之后打开加密 inode 时，<code>fscrypt_get_encryption_info()</code> 才能找到它并准备文件密钥。</p>
+<p>移除 key 时，重点不是立即擦除所有磁盘数据，而是让 master key 不再可用于新建加密上下文，并尝试锁定仍关联该 key 的 inode。已经打开的文件可能因为仍持有 inode、页缓存或文件描述符而继续工作；当资源无法立即释放时，状态可能是 <code>INCOMPLETELY_REMOVED</code>。因此“移除成功”不等价于“所有已有访问瞬间被中断”。</p>
+<p>状态通常包括：</p>
+<ul>
+<li><code>ABSENT</code>：内核中没有该 key，新的加密文件访问通常返回 <code>ENOKEY</code>。</li>
+<li><code>PRESENT</code>：key 可用，且满足策略的 inode 可以正常访问。</li>
+<li><code>INCOMPLETELY_REMOVED</code>：key secret 已移除，但仍有 inode 或相关资源没有完成释放。</li>
+</ul>
+<h2 id="6-策略设置与继承"><a href="#6-策略设置与继承" class="headerlink" title="6. 策略设置与继承"></a>6. 策略设置与继承</h2><p>加密策略通常设置在空目录上。典型约束是：目标必须是目录、目录为空、调用者具有所有权或相应特权，并且不能覆盖已有的不同策略。策略会持久化到 F2FS 的 encryption xattr 中，包含内容模式、文件名模式、标志和 master key 标识。</p>
+<p>创建文件、目录或符号链接时，F2FS 会调用 <code>fscrypt_prepare_new_inode()</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">f2fs_create / f2fs_mkdir / f2fs_symlink</span><br><span class="line">    → fscrypt_prepare_new_inode(parent, inode)</span><br><span class="line">    → 从父目录取得可继承策略</span><br><span class="line">    → 为新 inode 生成独立 nonce</span><br><span class="line">    → 初始化 fscrypt_inode_info</span><br><span class="line">    → f2fs_set_context() 写入 encryption xattr</span><br></pre></td></tr></table></figure>
+
+<p>继承的是模式、flags 和 master key 标识；<strong>nonce 不继承，而是每个 inode 独立生成</strong>。这正是同一棵目录树可以共享策略、同时让不同文件拥有不同派生密钥的原因。</p>
+<p>fscrypt 还会在 lookup、link、rename 等操作中检查父子 context 是否允许共存：</p>
+<ul>
+<li>未加密文件不能随意 link 或 rename 到加密目录。</li>
+<li>使用不同策略的文件不能跨目录硬链接或移动。</li>
+<li>加密目录下新建的普通文件、目录和符号链接应继承父策略。</li>
+<li>设备节点、FIFO 等不需要文件内容加密的特殊 inode 按 fscrypt 规则处理，不应简单套用普通文件结论。</li>
+</ul>
+<h2 id="7-软件加密路径：CPU-执行-Crypto-API"><a href="#7-软件加密路径：CPU-执行-Crypto-API" class="headerlink" title="7. 软件加密路径：CPU 执行 Crypto API"></a>7. 软件加密路径：CPU 执行 Crypto API</h2><h3 id="7-1-写路径"><a href="#7-1-写路径" class="headerlink" title="7.1 写路径"></a>7.1 写路径</h3><p>简化后的调用链是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">F2FS writepage / writepages</span><br><span class="line">    → f2fs_encrypt_one_page()</span><br><span class="line">    → fscrypt_encrypt_pagecache_blocks()</span><br><span class="line">    → 对每个 data unit 生成 IV</span><br><span class="line">    → crypto_skcipher_encrypt()</span><br><span class="line">    → 密文 bounce page</span><br><span class="line">    → F2FS 组装 bio 并写入介质</span><br></pre></td></tr></table></figure>
+
+<p>原始 page cache 页通常仍然保持明文，密文写入临时页。I&#x2F;O 完成后 bounce page 被释放。这个路径通用性最好，但需要额外页和 CPU 加密开销。</p>
+<h3 id="7-2-读路径"><a href="#7-2-读路径" class="headerlink" title="7.2 读路径"></a>7.2 读路径</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">F2FS 提交读取 bio</span><br><span class="line">    → 介质返回密文</span><br><span class="line">    → bio 完成回调进入 post-read work</span><br><span class="line">    → fscrypt_decrypt_bio()</span><br><span class="line">    → fscrypt_decrypt_pagecache_blocks()</span><br><span class="line">    → crypto_skcipher_decrypt() 原地解密</span><br><span class="line">    → 应用看到明文</span><br></pre></td></tr></table></figure>
+
+<p>如果同时启用了压缩和 fsverity，F2FS 的 post-read 步骤通常遵循：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">解密 → 解压 → fsverity 校验</span><br></pre></td></tr></table></figure>
+
+<p>顺序很重要：校验对象和压缩对象的边界必须与具体实现保持一致。</p>
+<h2 id="8-硬件-inline-crypto-路径：blk-crypto-ICE-UFSHCI"><a href="#8-硬件-inline-crypto-路径：blk-crypto-ICE-UFSHCI" class="headerlink" title="8. 硬件 inline crypto 路径：blk-crypto + ICE&#x2F;UFSHCI"></a>8. 硬件 inline crypto 路径：blk-crypto + ICE&#x2F;UFSHCI</h2><h3 id="8-1-写路径"><a href="#8-1-写路径" class="headerlink" title="8.1 写路径"></a>8.1 写路径</h3><p>硬件路径下，F2FS 不先把 page cache 页转换成密文页，而是在 bio 上设置加密上下文：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">F2FS writepages</span><br><span class="line">    → 跳过 fs-layer 的页面加密</span><br><span class="line">    → f2fs_set_bio_crypt_ctx()</span><br><span class="line">    → fscrypt_generate_dun()</span><br><span class="line">    → bio_crypt_set_ctx(key, dun)</span><br><span class="line">    → blk_crypto_submit_bio()</span><br><span class="line">         ├─ 设备支持：控制器/ICE 写入前加密</span><br><span class="line">         └─ 不支持：blk-crypto-fallback 分配临时页并由 CPU 加密</span><br></pre></td></tr></table></figure>
+
+<p>设备看到的是带有 key 和 DUN 的请求。硬件根据 keyslot 中的 key、DUN 和 data unit size 完成 XTS 等模式的加密，然后把密文写入闪存。</p>
+<h3 id="8-2-读路径"><a href="#8-2-读路径" class="headerlink" title="8.2 读路径"></a>8.2 读路径</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">F2FS 读取 bio，并设置同样的 key + DUN</span><br><span class="line">    → blk_crypto_submit_bio()</span><br><span class="line">         ├─ 设备支持：介质密文被控制器读出并解密</span><br><span class="line">         └─ 不支持：fallback 在完成路径中由 CPU 解密</span><br><span class="line">    → page cache 得到明文</span><br></pre></td></tr></table></figure>
+
+<p>因为解密已经由设备或 blk-crypto fallback 完成，F2FS 不再额外设置 fs-layer 的 <code>STEP_DECRYPT</code>。如果文件名需要解密，它仍然走 fscrypt 的目录项和文件名处理逻辑。</p>
+<h3 id="8-3-keyslot-如何工作"><a href="#8-3-keyslot-如何工作" class="headerlink" title="8.3 keyslot 如何工作"></a>8.3 keyslot 如何工作</h3><p>硬件 keyslot 数量有限，但这不等于“每个打开文件永久占用一个 slot”。blk-crypto profile 会维护 key 到 slot 的哈希表、空闲 slot 和引用计数：</p>
+<ol>
+<li>请求到达时，先查找同一个 <code>blk_crypto_key</code> 是否已经编程。</li>
+<li>找到则增加引用计数，直接复用。</li>
+<li>找不到且有空闲 slot，则驱逐一个空闲 key 并编程新 key。</li>
+<li>所有 slot 都被正在执行的请求占用时，提交方等待请求完成。</li>
+<li>请求完成后减少引用计数；slot 仍可能保留已编程状态，等待后续复用。</li>
+</ol>
+<p>因此 per-file key 在并发访问大量文件时可能产生 reprogram 开销，但实际压力取决于并发 I&#x2F;O、slot 数和访问局部性，而不是简单等于“打开文件数”。</p>
+<h2 id="9-IV-DUN-策略与“一文一密”"><a href="#9-IV-DUN-策略与“一文一密”" class="headerlink" title="9. IV&#x2F;DUN 策略与“一文一密”"></a>9. IV&#x2F;DUN 策略与“一文一密”</h2><p>常见策略的核心差异可以概括为：</p>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th>key 组织</th>
+<th>位置区分信息</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>默认 per-file key</td>
+<td>每个 inode 派生独立 data key</td>
+<td>data unit index</td>
+<td>一文一密，keyslot 压力可能较高</td>
+</tr>
+<tr>
+<td><code>DIRECT_KEY</code></td>
+<td>按模式共享 key</td>
+<td>文件 nonce 参与 IV</td>
+<td>减少派生 key 数量</td>
+</tr>
+<tr>
+<td><code>IV_INO_LBLK_64</code></td>
+<td>按模式共享 key</td>
+<td>inode + logical block</td>
+<td>适配支持更宽 DUN 的 inline crypto</td>
+</tr>
+<tr>
+<td><code>IV_INO_LBLK_32</code></td>
+<td>按模式共享 key</td>
+<td>哈希后的 inode + logical block</td>
+<td>适配 DUN 宽度受限的设备</td>
+</tr>
+</tbody></table>
+<p>这里的 <code>IV_INO_LBLK_*</code> 不是通用软件 IV 模式，而是为特定硬件约束设计的策略。是否能使用，要同时满足文件系统、内核配置、块设备 crypto profile 和控制器能力。</p>
+<p>“一文一密”只表示不同文件使用不同 data key，不代表硬件一定支持 wrapped key。实际组合可以是：</p>
+<ul>
+<li>per-file key + raw key + inline crypto：密钥独立性好，但 keyslot 复用压力可能较大。</li>
+<li>per-mode key + wrapped key + inline crypto：硬件密钥保护更强，通常以共享模式 key 换取更低的 keyslot 压力。</li>
+<li>per-file key + 软件 Crypto API：不依赖硬件，但 CPU 和内存开销更高。</li>
+</ul>
+<h2 id="10-GC-为什么可以直接搬移密文"><a href="#10-GC-为什么可以直接搬移密文" class="headerlink" title="10. GC 为什么可以直接搬移密文"></a>10. GC 为什么可以直接搬移密文</h2><p>F2FS GC 的目标是把有效块从一个物理位置搬到另一个物理位置。只要逻辑 data unit 的编号和加密上下文不变，密文的 IV&#x2F;tweak 语义也不变，因此可以直接搬移密文：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">GC 读：不设置 crypto context → 读出密文</span><br><span class="line">GC 写：不设置 crypto context → 原样写回密文</span><br></pre></td></tr></table></figure>
+
+<p>在 F2FS 中，<code>f2fs_io_info.encrypted_page</code> 等字段用于标记这类已经是密文的页，避免普通写路径再次加密。具体字段和条件会随内核版本变化，但原则不变：<strong>GC 搬移的是密文，不应让同一块数据被解密&#x2F;加密两次。</strong></p>
+<h2 id="11-UFS、ICE-与厂商实现"><a href="#11-UFS、ICE-与厂商实现" class="headerlink" title="11. UFS、ICE 与厂商实现"></a>11. UFS、ICE 与厂商实现</h2><h3 id="11-1-标准-UFSHCI"><a href="#11-1-标准-UFSHCI" class="headerlink" title="11.1 标准 UFSHCI"></a>11.1 标准 UFSHCI</h3><p>标准 UFSHCI crypto engine 通常包含有限数量的 keyslot。控制器配置中记录算法能力、密钥尺寸和 data unit size；每个传输请求携带：</p>
+<ul>
+<li><code>enable_crypto</code>：是否启用加密。</li>
+<li><code>cci</code>：crypto configuration index，也就是 keyslot。</li>
+<li>DUN 的高低部分：当前 data unit 的位置编号。</li>
+</ul>
+<p>控制器据此从 keyslot 取 key，用 DUN 作为 XTS tweak，流水线完成读写加解密。标准实现通常在 <code>drivers/ufs/core/ufshcd-crypto.c</code> 附近。</p>
+<h3 id="11-2-Qualcomm-ICE"><a href="#11-2-Qualcomm-ICE" class="headerlink" title="11.2 Qualcomm ICE"></a>11.2 Qualcomm ICE</h3><p>高通平台常见独立 ICE 模块，并可能通过 TrustZone&#x2F;SCM 接口完成 keyslot 编程。典型特征包括自定义 crypto profile、硬件密钥管理（HWKM）以及 wrapped key 支持。密钥是否真正不出安全世界，取决于具体 ICE、固件和驱动版本，不能仅凭“使用了 ICE”推断。</p>
+<h3 id="11-3-MediaTek-与其他平台"><a href="#11-3-MediaTek-与其他平台" class="headerlink" title="11.3 MediaTek 与其他平台"></a>11.3 MediaTek 与其他平台</h3><p>部分 MediaTek UFS 平台直接使用标准 UFSHCI crypto 配置寄存器，厂商代码负责复位、时钟、功耗和安全启动配合。其他平台还可能把加密配置放到自定义 profile 或 PRDT 扩展中。</p>
+<p>因此，分析一台设备时应按以下顺序确认：</p>
+<ol>
+<li>UFSHCI&#x2F;blk-crypto profile 声明了哪些算法和 DUN 宽度。</li>
+<li>F2FS 挂载参数和 encryption policy 选择了什么策略。</li>
+<li>keyslot 是由标准 UFS 驱动、ICE 驱动还是自定义 profile 编程。</li>
+<li>wrapped key 是否同时得到内核、控制器和安全固件支持。</li>
+</ol>
+<h2 id="12-从用户-ioctl-到一次-read-write"><a href="#12-从用户-ioctl-到一次-read-write" class="headerlink" title="12. 从用户 ioctl 到一次 read&#x2F;write"></a>12. 从用户 ioctl 到一次 read&#x2F;write</h2><p>把全文压缩成两条端到端路径：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><span class="line">ADD_KEY</span><br><span class="line">  → fscrypt 保存 master key</span><br><span class="line">  → 打开 inode 时读取 context</span><br><span class="line">  → master key + nonce 派生 data key</span><br><span class="line">  → 准备 tfm 或 blk_crypto_key</span><br><span class="line"></span><br><span class="line">软件 write</span><br><span class="line">  → 明文 page cache</span><br><span class="line">  → fscrypt 生成 IV</span><br><span class="line">  → CPU 加密到 bounce page</span><br><span class="line">  → bio 写密文</span><br><span class="line"></span><br><span class="line">硬件 write</span><br><span class="line">  → 明文 page cache</span><br><span class="line">  → bio 携带 keyslot + DUN</span><br><span class="line">  → blk-crypto / ICE 加密</span><br><span class="line">  → 设备写密文</span><br><span class="line"></span><br><span class="line">软件 read</span><br><span class="line">  → 读密文</span><br><span class="line">  → bio 完成后 fscrypt 解密</span><br><span class="line">  → page cache / 应用得到明文</span><br><span class="line"></span><br><span class="line">硬件 read</span><br><span class="line">  → bio 携带 keyslot + DUN</span><br><span class="line">  → ICE 或 fallback 解密</span><br><span class="line">  → page cache / 应用得到明文</span><br></pre></td></tr></table></figure>
+
+<h2 id="13-源码阅读索引"><a href="#13-源码阅读索引" class="headerlink" title="13. 源码阅读索引"></a>13. 源码阅读索引</h2><p>不同内核版本的函数会移动或拆分，建议从模块而不是固定行号开始：</p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>重点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fs/f2fs/super.c</code></td>
+<td><code>f2fs_cryptops</code>、挂载和设备能力</td>
+</tr>
+<tr>
+<td><code>fs/f2fs/data.c</code></td>
+<td>页面加密、bio crypto context、post-read</td>
+</tr>
+<tr>
+<td><code>fs/f2fs/namei.c</code></td>
+<td>新 inode 创建与策略继承</td>
+</tr>
+<tr>
+<td><code>fs/f2fs/gc.c</code></td>
+<td>GC 密文搬移</td>
+</tr>
+<tr>
+<td><code>fs/crypto/crypto.c</code></td>
+<td>data unit 加解密、IV 生成</td>
+</tr>
+<tr>
+<td><code>fs/crypto/inline_crypt.c</code></td>
+<td>DUN、bio crypto context</td>
+</tr>
+<tr>
+<td><code>fs/crypto/keysetup.c</code></td>
+<td>v2 key 派生和 key 准备</td>
+</tr>
+<tr>
+<td><code>fs/crypto/keysetup_v1.c</code></td>
+<td>v1 策略兼容路径</td>
+</tr>
+<tr>
+<td><code>fs/crypto/keyring.c</code></td>
+<td>ADD&#x2F;REMOVE&#x2F;STATUS ioctl</td>
+</tr>
+<tr>
+<td><code>fs/crypto/bio.c</code></td>
+<td>bio 完成后的文件系统层解密</td>
+</tr>
+<tr>
+<td><code>block/blk-crypto*.c</code></td>
+<td>profile、fallback、keyslot 生命周期</td>
+</tr>
+<tr>
+<td><code>drivers/ufs/core/ufshcd-crypto.c</code></td>
+<td>标准 UFSHCI keyslot 编程</td>
+</tr>
+<tr>
+<td><code>drivers/soc/qcom/ice.c</code></td>
+<td>高通 ICE 与 HWKM 相关实现</td>
+</tr>
+</tbody></table>
+<h2 id="14-小结"><a href="#14-小结" class="headerlink" title="14. 小结"></a>14. 小结</h2><p>fscrypt 把“文件级策略、密钥派生和位置编码”放在内核通用层，把“如何落盘”交给 F2FS 和块设备。软件路径中，CPU 使用 IV 把明文页转换为密文页；硬件路径中，fscrypt 把等价的位置语义编码为 DUN，blk-crypto 再把 key 和 DUN 交给 UFS&#x2F;eMMC 的 inline crypto。</p>
+<p>真正阅读源码时，最值得抓住的不是某一个函数名，而是三条不变量：</p>
+<ol>
+<li>data unit 的逻辑位置必须在读写两侧一致。</li>
+<li>普通 I&#x2F;O 与 GC 密文搬移必须区分，避免重复加解密。</li>
+<li>文件名加密、文件内容加密和硬件 keyslot 是三条相关但不相同的路径。</li>
+</ol>
+
+  </div>
+</article>
+
+
+
+    <div class="blog-post-comments">
+        <div id="giscus_thread"
+             data-giscus-light-theme="light"
+             data-giscus-dark-theme="dark">
+            <noscript>加载评论需要在浏览器启用 JavaScript 脚本支持。</noscript>
+        </div>
+    </div>
+
+
+
+        <footer id="footer">
+  <div class="footer-main">
+    <div class="footer-left">
+      Copyright &copy;
+      
+      
+      2017-2026
+      Jimmy Ho
+      <div class="footer-version">当前呈现版本：9323437e</div>
+    </div>
+    <div class="footer-right">
+      <nav>
+        <ul>
+          <li><a target="_blank" rel="noopener" href="https://status.jimmyho.net/">服务器状态</a></li><!--
+       --><li><a href="/sitemap.xml">网站地图</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <div class="footer-license">
+    除非<a target="_blank" rel="noopener" href="https://creativecommons.org/policies/#license">另有说明</a>，本网站内容均采用
+    <a target="_blank" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener">知识共享署名—非商业性使用—相同方式共享 4.0 国际许可协议（CC BY-NC-SA 4.0）</a>许可。
+  </div>
+</footer>
+
+    </div>
+    <div id="floating-menu" class="floating-menu">
+  <div id="floating-menu-actions" class="floating-menu-actions" aria-hidden="true">
+    
+    
+      <a class="floating-action" href="/2026/07/19/linux-sched-ext-guide/" aria-label="下一篇" title="下一篇">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </a>
+    
+    <button id="floating-top" class="floating-action" type="button" aria-label="返回顶部" title="返回顶部" hidden>
+      <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+    </button>
+    
+      <button id="floating-share-toggle" class="floating-action" type="button" aria-label="分享文章" title="分享文章" data-share-title="F2FS fscrypt：文件级加密的软硬件加解密流程" data-share-url="https://blog.jimmyho.net/2026/12/24/f2fs-fscrypt-encryption/" data-share-copied="复制成功！">
+        <i class="fa-solid fa-share-alt" aria-hidden="true"></i>
+      </button>
+    
+    <button id="theme-toggle" class="floating-action" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+      <i class="fa-solid fa-sun" aria-hidden="true"></i>
+    </button>
+    <a class="floating-action" href="/" aria-label="首页" title="首页">
+      <i class="fa-solid fa-home" aria-hidden="true"></i>
+    </a>
+  </div>
+
+  <button id="floating-menu-toggle" class="theme-toggle" type="button" aria-label="菜单" title="菜单" aria-expanded="false" aria-controls="floating-menu-actions">
+    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+  </button>
+  <div id="floating-share-status" class="floating-share-status" role="status" aria-live="polite"></div>
+</div>
+
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/js/main.js"></script>
+
+
+<script src="/js/theme-toggle.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+<!-- Giscus Comments -->
+
+    <script type="text/javascript">
+      (function(){
+          var container = document.getElementById('giscus_thread');
+          if (!container) return;
+
+          var lightTheme = container.getAttribute('data-giscus-light-theme') || 'light';
+          var darkTheme = container.getAttribute('data-giscus-dark-theme') || 'dark';
+          var shouldLazyLoad = 'lazy' === 'lazy';
+          var hasLoaded = false;
+
+          function loadGiscus() {
+              if (hasLoaded) return;
+              hasLoaded = true;
+
+              var currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+              var script = document.createElement('script');
+
+              script.src = 'https://giscus.app/client.js';
+              script.setAttribute('data-repo', 'jimmypury/blog-comments');
+              script.setAttribute('data-repo-id', 'R_kgDOTWOXyQ');
+              script.setAttribute('data-category', 'Announcements');
+              script.setAttribute('data-category-id', 'DIC_kwDOTWOXyc4DBCtB');
+              script.setAttribute('data-mapping', 'pathname');
+              script.setAttribute('data-strict', '1');
+              script.setAttribute('data-reactions-enabled', '1');
+              script.setAttribute('data-emit-metadata', '0');
+              script.setAttribute('data-input-position', 'bottom');
+              script.setAttribute('data-theme', currentTheme === 'light' ? lightTheme : darkTheme);
+              script.setAttribute('data-lang', 'zh-CN');
+              script.setAttribute('crossorigin', 'anonymous');
+              script.async = true;
+
+              container.appendChild(script);
+          }
+
+          if (shouldLazyLoad && 'IntersectionObserver' in window) {
+              var observer = new IntersectionObserver(function(entries) {
+                  if (!entries.some(function(entry) { return entry.isIntersecting; })) return;
+
+                  observer.disconnect();
+                  loadGiscus();
+              }, { rootMargin: '1200px 0px' });
+
+              observer.observe(container);
+          } else {
+              loadGiscus();
+          }
+      }());
+  </script>
+
+
+</body>
+</html>
