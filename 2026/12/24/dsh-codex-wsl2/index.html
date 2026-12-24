@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="从版本锁定、网关隔离到多 Agent 自动分派，在 WSL2 中配置 DSH Web 与 Codex，并验证插件、远程访问及快照恢复。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="在 WSL2 部署 DSH Web 与 Codex，搭建自动分派任务的多 Agent 工作台">
+<meta property="og:url" content="https://blog.jimmyho.net/2026/12/24/dsh-codex-wsl2/">
+<meta property="og:site_name" content="Jimmy&#39;s Blog">
+<meta property="og:description" content="从版本锁定、网关隔离到多 Agent 自动分派，在 WSL2 中配置 DSH Web 与 Codex，并验证插件、远程访问及快照恢复。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-24T09:13:12.000Z">
+<meta property="article:modified_time" content="2026-12-24T09:13:12.000Z">
+<meta property="article:author" content="Jimmy Ho">
+<meta property="article:tag" content="Agent">
+<meta property="article:tag" content="Codex">
+<meta property="article:tag" content="DSH">
+<meta property="article:tag" content="WSL2">
+<meta name="twitter:card" content="summary">
+    
+    
+    
+      <link rel="canonical" href="https://blog.jimmyho.net/2026/12/24/dsh-codex-wsl2/">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/images/favicon.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/images/favicon-192x192.png" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+        
+      
+    
+    <!-- title -->
+    <title>在 WSL2 部署 DSH Web 与 Codex，搭建自动分派任务的多 Agent 工作台</title>
+    <script>
+      (function() {
+        var theme = 'dark';
+        try {
+          theme = localStorage.getItem('cactus-theme') || 'dark';
+        } catch (error) {}
+        document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+      }());
+    </script>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/css/style.css">
+
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+		<script type="text/x-mathjax-config">
+		  MathJax.Hub.Config({
+			tex2jax: {
+			  skipTags: ['script', 'noscript', 'style', 'textarea', 'pre'],
+			  inlineMath: [['$','$']]
+			}
+		  });
+		</script>
+		<script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML' async></script>
+	
+<meta name="generator" content="Hexo 8.1.2"><!-- post-notices:style -->
+<style>
+.post-notice {
+  margin: 0 0 1.2em;
+  padding: 0.85em 1em;
+  border-left: 4px solid #d97706;
+  background: #fff7ed;
+  color: #7c2d12;
+  line-height: 1.7;
+}
+.post-notice p {
+  margin: 0;
+}
+.post-notice + .post-notice {
+  margin-top: -0.45em;
+}
+</style>
+</head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  
+  <div id="toc">
+    <ol class="toc">
+      <li class="toc-item toc-level-1 toc-post-title">
+        <a class="toc-link" href="#post-title"><span class="toc-text">在 WSL2 部署 DSH Web 与 Codex，搭建自动分派任务的多 Agent 工作台</span></a>
+        
+          <div class="toc-post-children">
+      <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-%E9%94%81%E5%AE%9A%E7%89%88%E6%9C%AC%EF%BC%8C%E9%9A%94%E7%A6%BB%E5%AE%89%E8%A3%85"><span class="toc-number">1.</span> <span class="toc-text">1. 锁定版本，隔离安装</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-1-%E9%A2%84%E6%A3%80"><span class="toc-number">1.1.</span> <span class="toc-text">1.1 预检</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#1-2-%E5%AE%89%E8%A3%85%E5%88%B0%E7%8B%AC%E7%AB%8B%E7%9B%AE%E5%BD%95"><span class="toc-number">1.2.</span> <span class="toc-text">1.2 安装到独立目录</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E9%85%8D%E7%BD%AE-DSH-%E4%B8%8E%E8%87%AA%E5%BB%BA%E7%BD%91%E5%85%B3"><span class="toc-number">2.</span> <span class="toc-text">2. 配置 DSH 与自建网关</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-%E6%8E%A5%E5%85%A5-Codex-Harness"><span class="toc-number">3.</span> <span class="toc-text">3. 接入 Codex Harness</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E5%AE%89%E8%A3%85%E5%AE%98%E6%96%B9%E6%8F%92%E4%BB%B6"><span class="toc-number">3.1.</span> <span class="toc-text">3.1 安装官方插件</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-2-%E9%85%8D%E7%BD%AE%E7%8B%AC%E7%AB%8B-Codex"><span class="toc-number">3.2.</span> <span class="toc-text">3.2 配置独立 Codex</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-3-%E6%98%BE%E5%BC%8F%E4%BC%A0%E9%80%92%E5%87%AD%E8%AF%81"><span class="toc-number">3.3.</span> <span class="toc-text">3.3 显式传递凭证</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-4-%E7%BB%9F%E4%B8%80%E5%90%AF%E5%8A%A8"><span class="toc-number">3.4.</span> <span class="toc-text">3.4 统一启动</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-%E6%90%AD%E5%BB%BA%E7%B1%BB%E4%BC%BC-omo-slim-%E7%9A%84%E8%87%AA%E5%8A%A8%E8%B0%83%E5%BA%A6"><span class="toc-number">4.</span> <span class="toc-text">4. 搭建类似 omo-slim 的自动调度</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-%E5%88%86%E6%B8%85%E8%A7%92%E8%89%B2%E4%B8%8E%E6%9D%83%E9%99%90"><span class="toc-number">4.1.</span> <span class="toc-text">4.1 分清角色与权限</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-2-%E5%8F%AF%E5%A4%8D%E5%88%B6%E7%9A%84%E4%B8%BB-Agent-%E6%8C%87%E4%BB%A4"><span class="toc-number">4.2.</span> <span class="toc-text">4.2 可复制的主 Agent 指令</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-3-%E8%BF%9B%E9%98%B6%E9%80%89%E9%A1%B9%EF%BC%9A%E4%B8%BA%E5%8E%9F%E7%94%9F%E8%A7%92%E8%89%B2%E6%8C%87%E5%AE%9A%E6%A8%A1%E5%9E%8B"><span class="toc-number">4.3.</span> <span class="toc-text">4.3 进阶选项：为原生角色指定模型</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-%E9%AA%8C%E6%94%B6%E5%8F%8C-Harness-%E5%92%8C%E8%87%AA%E5%8A%A8%E5%88%86%E6%B4%BE"><span class="toc-number">5.</span> <span class="toc-text">5. 验收双 Harness 和自动分派</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#5-1-%E5%85%88%E5%87%86%E5%A4%87%E6%97%A0%E6%95%8F%E6%84%9F%E4%BF%A1%E6%81%AF%E7%9A%84%E6%B5%8B%E8%AF%95%E4%BB%93%E5%BA%93"><span class="toc-number">5.1.</span> <span class="toc-text">5.1 先准备无敏感信息的测试仓库</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-2-%E5%88%86%E9%A1%B9%E6%B5%8B%E8%AF%95"><span class="toc-number">5.2.</span> <span class="toc-text">5.2 分项测试</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#6-%E9%80%90%E4%B8%AA%E6%B7%BB%E5%8A%A0%E6%97%A5%E5%B8%B8%E6%8F%92%E4%BB%B6"><span class="toc-number">6.</span> <span class="toc-text">6. 逐个添加日常插件</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#6-1-Better-Sidebar"><span class="toc-number">6.1.</span> <span class="toc-text">6.1 Better Sidebar</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-2-Agent-Persona"><span class="toc-number">6.2.</span> <span class="toc-text">6.2 Agent Persona</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-3-Zotero-Workspace"><span class="toc-number">6.3.</span> <span class="toc-text">6.3 Zotero Workspace</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-4-C-C-%E8%AF%AD%E4%B9%89%E5%AF%BC%E8%88%AA%E5%92%8C-MCP"><span class="toc-number">6.4.</span> <span class="toc-text">6.4 C&#x2F;C++ 语义导航和 MCP</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-5-%E5%B0%9A%E6%9C%AA%E7%A1%AE%E8%AE%A4-rc-5-%E5%85%BC%E5%AE%B9%E6%80%A7%E7%9A%84%E6%8F%92%E4%BB%B6"><span class="toc-number">6.5.</span> <span class="toc-text">6.5 尚未确认 rc.5 兼容性的插件</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#7-%E5%B8%B8%E9%A9%BB%E8%BF%90%E8%A1%8C%E5%92%8C%E8%BF%9C%E7%A8%8B%E8%AE%BF%E9%97%AE"><span class="toc-number">7.</span> <span class="toc-text">7. 常驻运行和远程访问</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#7-1-%E6%9C%AC%E6%9C%BA%E4%B8%8E%E5%B1%80%E5%9F%9F%E7%BD%91"><span class="toc-number">7.1.</span> <span class="toc-text">7.1 本机与局域网</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#7-2-Cloudflare-Tunnel-Access"><span class="toc-number">7.2.</span> <span class="toc-text">7.2 Cloudflare Tunnel + Access</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#7-3-%E7%94%A8%E6%88%B7%E7%BA%A7-systemd"><span class="toc-number">7.3.</span> <span class="toc-text">7.3 用户级 systemd</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#8-%E5%BF%AB%E7%85%A7%E3%80%81%E5%8D%87%E7%BA%A7%E5%92%8C%E6%95%85%E9%9A%9C%E6%81%A2%E5%A4%8D"><span class="toc-number">8.</span> <span class="toc-text">8. 快照、升级和故障恢复</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#8-1-%E5%81%9C%E6%9C%BA%E4%BF%9D%E5%AD%98%E4%B8%80%E8%87%B4%E5%89%AF%E6%9C%AC"><span class="toc-number">8.1.</span> <span class="toc-text">8.1 停机保存一致副本</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-2-%E5%8D%87%E7%BA%A7%E4%B8%8E%E5%9B%9E%E6%BB%9A"><span class="toc-number">8.2.</span> <span class="toc-text">8.2 升级与回滚</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-3-%E6%8E%92%E9%94%99%E8%A1%A8"><span class="toc-number">8.3.</span> <span class="toc-text">8.3 排错表</span></a></li></ol></li></ol>
+          </div>
+        
+      </li>
+    </ol>
+  </div>
+</div>
+
+    
+    <div class="content index py4  post-content-shell">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 id="post-title" class="posttitle p-name" itemprop="name headline">
+        在 WSL2 部署 DSH Web 与 Codex，搭建自动分派任务的多 Agent 工作台
+    </h1>
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">Jimmy Ho</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-24T09:13:12.000Z" class="dt-published" itemprop="datePublished">2026-12-24</time>
+        
+        (Updated: <time datetime="2026-12-24T09:13:12.000Z" class="dt-updated" itemprop="dateModified">2026-12-24</time>)
+        
+      
+    </div>
+
+
+      
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/Agent/" rel="tag">Agent</a>, <a class="p-category" href="/tags/Codex/" rel="tag">Codex</a>, <a class="p-category" href="/tags/DSH/" rel="tag">DSH</a>, <a class="p-category" href="/tags/WSL2/" rel="tag">WSL2</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <!-- post-notices:start -->
+<div class="note note-warning post-notice post-notice-ai">
+  <p>本文由 AI 生成，内容可能存在错误或不准确之处，请结合可靠来源核验后再作参考。</p>
+</div>
+<!-- post-notices:end -->
+<p><strong>2026-12-24 核对 · Windows 11 + WSL2 Ubuntu 或 Linux x86-64 · Bash · npm · 自建 API 网关</strong></p>
+<p>从一个浏览器入口提交需求，DSH 管理会话、规划任务并验收，原生子 Agent 负责探索与审查，Codex 独立完成复杂编码。无需 Claude Code、Claude 模型或 omo-slim 插件。保留原有 OpenCode 环境，先用独立测试仓库验收。</p>
+<span id="more"></span>
+
+<p><strong>阅读顺序</strong>　先完成第 1～5 节，验证两个执行环境和自动分派。再按第 6 节逐个加插件，第 7 节配置常驻与远程访问。升级前先看第 8 节。</p>
+<blockquote class="markdown-alert markdown-alert-note"><p class="markdown-alert-title">NOTE</p><p>本文以 DSH <code>0.3.0-rc.5</code> 为准。上游文档和社区 README 已核对，示例代码已做静态检查。整套组合仍需在本机用实际网关和模型账户联调。官方 <code>master</code> 文档可能领先于候选版本，配置时以本机支持的字段为准。</p>
+</blockquote>
+<h2 id="1-锁定版本，隔离安装"><a href="#1-锁定版本，隔离安装" class="headerlink" title="1. 锁定版本，隔离安装"></a>1. 锁定版本，隔离安装</h2><p><a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/releases">发布记录</a>列出了 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.5">0.3.0-rc.5</a> 和 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-alpha.1">0.4.0-alpha.1</a>。后者改动了 Agent、SubAgent 和 Session Fork 接口。以下步骤统一使用 rc.5。部署前请查阅该版本的安全更新。</p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>本文选择</th>
+<th>兼容性依据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DSH CLI</td>
+<td><code>@deepseek-ai/dsh@0.3.0-rc.5</code></td>
+<td>固定宿主，先验证 npm 可解析</td>
+</tr>
+<tr>
+<td>Codex</td>
+<td>Official → Codex subagent</td>
+<td>宿主选择匹配的原生组件，首次委派才启动</td>
+</tr>
+<tr>
+<td>Agent Teams</td>
+<td>随宿主使用</td>
+<td>在根会话启用，检查共享任务工具</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/omdsh-dev/DSH-better-sidebar">Better Sidebar</a></td>
+<td><code>0.36.0</code></td>
+<td>作者声明 <code>&gt;=0.3.0-rc.1 &lt;0.4.0</code>，含 rc.5</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/Awoodwhale/dsh-agent-persona">Agent Persona</a></td>
+<td><code>0.3.0</code>，可选</td>
+<td>作者实测 <code>0.3.0-rc.2</code>，rc.5 需验证注入</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/hudsonhou/dsh-zotero-workspace">Zotero Workspace</a></td>
+<td><code>v0.1.1</code>，可选</td>
+<td>声明 <code>&gt;=0.3.0-rc.1 &lt;0.4.0</code>，需能访问本地 Zotero API</td>
+</tr>
+<tr>
+<td>LSP、MCP</td>
+<td>优先使用宿主组件</td>
+<td>先查服务、Provider 和工具挂载情况</td>
+</tr>
+<tr>
+<td>通知、记忆、统计等</td>
+<td>按需单独测试</td>
+<td>缺少 rc.5 实测证据，第 6 节列出候选</td>
+</tr>
+</tbody></table>
+<blockquote class="markdown-alert markdown-alert-important"><p class="markdown-alert-title">IMPORTANT</p><p>如果机器上已有 DSH，尤其是 0.4 系列，请为 rc.5 单独创建 CLI、数据目录和 Codex 配置。旧会话保留在原目录。不同版本共用数据库可能导致旧版无法读取会话。</p>
+</blockquote>
+<h3 id="1-1-预检"><a href="#1-1-预检" class="headerlink" title="1.1 预检"></a>1.1 预检</h3><p>除明确说明外都在同一 WSL 普通用户的 Bash 中执行。使用 NVM 时先运行前两行，已有合适 Node 时跳过。本文选 Node 24 新维护版本，实际要求以包元数据及启动检查为准。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">nvm install 24</span><br><span class="line">nvm use 24</span><br><span class="line">node --version</span><br><span class="line">npm --version</span><br><span class="line">git --version</span><br><span class="line">python3 --version</span><br><span class="line"><span class="built_in">uname</span> -m</span><br><span class="line">npm view @deepseek-ai/dsh@0.3.0-rc.5 version engines --json</span><br><span class="line">npm view dsh-better-sidebar@0.36.0 version engines dsh.compatibility --json</span><br><span class="line">npm view dsh-agent-persona@0.3.0 version engines dsh.compatibility --json</span><br></pre></td></tr></table></figure>
+
+<p>遇到 <code>E404</code>，先用 <code>npm config get registry</code> 确认软件源，再检查镜像同步状态。等软件源能解析指定的宿主版本后再继续安装。缺失的社区插件可以稍后补装。若包信息中缺少 <code>engines</code> 字段，仍需在本机验证兼容性。</p>
+<h3 id="1-2-安装到独立目录"><a href="#1-2-安装到独立目录" class="headerlink" title="1.2 安装到独立目录"></a>1.2 安装到独立目录</h3><p>以下命令在当前用户目录中完成首次安装。若已有同名配置，请先备份。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">umask</span> 077</span><br><span class="line"><span class="built_in">mkdir</span> -p <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab&quot;</span> <span class="string">&quot;<span class="variable">$HOME</span>/.local/bin&quot;</span> <span class="string">&quot;<span class="variable">$HOME</span>/work/dsh-smoke&quot;</span></span><br><span class="line"><span class="built_in">cat</span> &gt; <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/paths.sh&quot;</span> &lt;&lt;<span class="string">&#x27;EOF&#x27;</span></span><br><span class="line"><span class="built_in">export</span> DSH_VERSION=0.3.0-rc.5</span><br><span class="line"><span class="built_in">export</span> DSH_PREFIX=<span class="string">&quot;<span class="variable">$HOME</span>/.local/opt/dsh-<span class="variable">$DSH_VERSION</span>&quot;</span></span><br><span class="line"><span class="built_in">export</span> DSH_HOME=<span class="string">&quot;<span class="variable">$HOME</span>/.local/share/dsh-<span class="variable">$DSH_VERSION</span>&quot;</span></span><br><span class="line"><span class="built_in">export</span> CODEX_HOME=<span class="string">&quot;<span class="variable">$HOME</span>/.local/share/codex-for-dsh-<span class="variable">$DSH_VERSION</span>&quot;</span></span><br><span class="line"><span class="built_in">export</span> PATH=<span class="string">&quot;<span class="variable">$DSH_PREFIX</span>/bin:<span class="variable">$PATH</span>&quot;</span></span><br><span class="line">EOF</span><br><span class="line"><span class="built_in">source</span> <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/paths.sh&quot;</span></span><br><span class="line"><span class="built_in">mkdir</span> -p <span class="string">&quot;<span class="variable">$DSH_PREFIX</span>&quot;</span> <span class="string">&quot;<span class="variable">$DSH_HOME</span>&quot;</span> <span class="string">&quot;<span class="variable">$CODEX_HOME</span>&quot;</span></span><br><span class="line">npm install --global --prefix <span class="string">&quot;<span class="variable">$DSH_PREFIX</span>&quot;</span> <span class="string">&quot;@deepseek-ai/dsh@<span class="variable">$DSH_VERSION</span>&quot;</span></span><br><span class="line"><span class="built_in">hash</span> -r</span><br><span class="line"><span class="built_in">command</span> -v dsh</span><br><span class="line">npm list --global --prefix <span class="string">&quot;<span class="variable">$DSH_PREFIX</span>&quot;</span> --depth=0</span><br><span class="line"><span class="built_in">cd</span> <span class="string">&quot;<span class="variable">$HOME</span>/work/dsh-smoke&quot;</span></span><br><span class="line">dsh web --no-open --host 127.0.0.1 --port 3080</span><br></pre></td></tr></table></figure>
+
+<p><strong>每次新开管理终端先执行</strong> <code>source &quot;$HOME/.config/dsh-lab/paths.sh&quot;</code>。用专用终端，因 <code>CODEX_HOME</code> 也会影响此终端手动运行的 Codex。确认 <code>command -v dsh</code> 指向新 prefix。</p>
+<p>首次登录时，在浏览器中打开终端输出的完整 URL。浏览器取得 Cookie 后，选择 <code>~/work/dsh-smoke</code> 作为工作区。如果 3080 已被占用，后续命令也要换成实际端口。参考 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/reference/README.md">CLI</a> 和 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/web-app/README.md">Web 接入说明</a>。</p>
+<blockquote class="markdown-alert markdown-alert-warning"><p class="markdown-alert-title">WARNING</p><p>启动 URL 含有登录令牌。仅在可信设备上打开，分享日志或截图前请遮盖整条链接。</p>
+</blockquote>
+<h2 id="2-配置-DSH-与自建网关"><a href="#2-配置-DSH-与自建网关" class="headerlink" title="2. 配置 DSH 与自建网关"></a>2. 配置 DSH 与自建网关</h2><p>打开 <strong>Settings → Models → Add a custom provider</strong>。以下值按实际网关替换。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>填写方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Provider ID</td>
+<td><code>magpie</code>，固定小写 ID</td>
+</tr>
+<tr>
+<td>Base URL</td>
+<td><code>http://127.0.0.1:11001/v1</code>，示例端口</td>
+</tr>
+<tr>
+<td>Protocol</td>
+<td>按路由选择，例如 OpenAI Chat Completions</td>
+</tr>
+<tr>
+<td>Credential</td>
+<td>在 UI 保存 DSH 专用密钥</td>
+</tr>
+<tr>
+<td>Models</td>
+<td>主模型必须支持工具调用，可另加一个低成本模型</td>
+</tr>
+</tbody></table>
+<p>网关支持 <code>GET /v1/models</code> 时尝试获取列表，否则手动填准确 ID。新会话选 <strong>Standard</strong>，让模型实际执行 <code>pwd</code>。工具卡片应显示实际执行记录，返回值应与工作区路径一致。</p>
+<p>DSH、Codex 分别建立 API 连接。网关只支持 <code>/v1/chat/completions</code> 时 DSH 可能可用，Codex 仍需兼容 <strong>Responses API、流式响应和工具调用</strong> 的路由。两者可以共用端口，建议分开密钥、限额和统计。示例的 HTTP 只用于回环，跨主机用可信 HTTPS。</p>
+<p>涉及未发表论文或内部代码，检查 <strong>Settings → General → Upload Session Log</strong> 和反馈设置。官方模型 API 的日志与主动反馈是两条路径，见 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/reference/README.md#shared-deployment-behavior">CLI 的 Shared deployment behavior</a>。</p>
+<h2 id="3-接入-Codex-Harness"><a href="#3-接入-Codex-Harness" class="headerlink" title="3. 接入 Codex Harness"></a>3. 接入 Codex Harness</h2><h3 id="3-1-安装官方插件"><a href="#3-1-安装官方插件" class="headerlink" title="3.1 安装官方插件"></a>3.1 安装官方插件</h3><p>在 <strong>Plugins → Official</strong> 启用 <strong>Codex subagent</strong>，按界面提示重启。若没有该入口，检查 Profile。命令行备选方式仅在 npm 有同版本包时使用，已经在 UI 安装则跳过。修改插件前先停止前台实例。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">source</span> <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/paths.sh&quot;</span></span><br><span class="line">npm view <span class="string">&quot;@deepseek-ai/dsh-subagent-codex@<span class="variable">$DSH_VERSION</span>&quot;</span> version &amp;&amp;</span><br><span class="line">  dsh plugin --profile web add <span class="string">&quot;@deepseek-ai/dsh-subagent-codex@<span class="variable">$DSH_VERSION</span>&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>检查配置和实际依赖。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">dsh --profile web --dump-config | grep -E <span class="string">&#x27;subagent-codex|subagent_codex|tool-subagent-codex&#x27;</span></span><br><span class="line"><span class="built_in">cat</span> <span class="string">&quot;<span class="variable">$DSH_HOME</span>/profiles/web/package.json&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>预期看到 Provider <code>subagent-codex</code> 和工具 <code>subagent_codex</code>。若只有 Provider，在复制的 Standard Preset 中检查是否需手动启用工具。当前官方文档中的 Chat Preset 排除了 Codex。同一工具 ID 只保留一项。</p>
+<p><a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent-codex/README.md">官方插件</a>自带原生运行组件，无需全局 Codex CLI。每次委派在父工作目录启动新进程和临时线程，一次任务内可以反复编辑、测试。每次调用都从新上下文开始，父会话只收到最终结果。如需复核工具记录或 Git 差异，请在任务书里明确列出。</p>
+<h3 id="3-2-配置独立-Codex"><a href="#3-2-配置独立-Codex" class="headerlink" title="3.2 配置独立 Codex"></a>3.2 配置独立 Codex</h3><p>运行 <code>nano &quot;$CODEX_HOME/config.toml&quot;</code>，填写下列 TOML。替换模型 ID 和网关地址。已有配置按字段合并。Windows Desktop 沿用原有配置和认证数据库，DSH 使用独立凭证。</p>
+<figure class="highlight toml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">model_provider</span> = <span class="string">&quot;magpie&quot;</span></span><br><span class="line"><span class="attr">model</span> = <span class="string">&quot;REPLACE_WITH_CODEX_MODEL_ID&quot;</span></span><br><span class="line"><span class="attr">sandbox_mode</span> = <span class="string">&quot;workspace-write&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="section">[model_providers.magpie]</span></span><br><span class="line"><span class="attr">name</span> = <span class="string">&quot;Magpie Responses&quot;</span></span><br><span class="line"><span class="attr">base_url</span> = <span class="string">&quot;http://127.0.0.1:11001/v1&quot;</span></span><br><span class="line"><span class="attr">env_key</span> = <span class="string">&quot;MAGPIE_CODEX_API_KEY&quot;</span></span><br><span class="line"><span class="attr">wire_api</span> = <span class="string">&quot;responses&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>可选的 <code>model_reasoning_effort = &quot;high&quot;</code> 放在表头之前，先确认模型支持。参考 <a target="_blank" rel="noopener" href="https://developers.openai.com/codex/config-advanced/">Codex 配置说明</a>。</p>
+<h3 id="3-3-显式传递凭证"><a href="#3-3-显式传递凭证" class="headerlink" title="3.3 显式传递凭证"></a>3.3 显式传递凭证</h3><p>插件会过滤父进程中的凭证变量。下面的 Bash 命令会静默读取密钥，再写入本机的 <code>secret.sh</code>。</p>
+<blockquote class="markdown-alert markdown-alert-warning"><p class="markdown-alert-title">WARNING</p><p>重复执行会覆盖旧密钥。同一用户下的进程及有权限的插件可能读取该凭证。建议给 Codex 单独分配有额度限制的密钥，YAML 中只引用环境变量。</p>
+</blockquote>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">umask</span> 077</span><br><span class="line"><span class="built_in">read</span> -rsp <span class="string">&#x27;Codex gateway key: &#x27;</span> key</span><br><span class="line"><span class="built_in">printf</span> <span class="string">&#x27;\n&#x27;</span></span><br><span class="line"><span class="keyword">if</span> [[ -n <span class="string">&quot;<span class="variable">$key</span>&quot;</span> ]]; <span class="keyword">then</span></span><br><span class="line">  <span class="built_in">printf</span> <span class="string">&#x27;export MAGPIE_CODEX_API_KEY=%q\n&#x27;</span> <span class="string">&quot;<span class="variable">$key</span>&quot;</span> &gt; <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/secret.sh&quot;</span></span><br><span class="line">  <span class="built_in">chmod</span> 600 <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/secret.sh&quot;</span></span><br><span class="line"><span class="keyword">fi</span></span><br><span class="line"><span class="built_in">unset</span> key</span><br></pre></td></tr></table></figure>
+
+<p>用 <code>nano ~/.config/dsh-lab/codex.patch.yml</code> 创建独立覆盖层。加载时 <code>config</code> 可能被整体替换，已有自定义字段时请先合并。</p>
+<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="bullet">-</span> <span class="attr">id:</span> <span class="string">subagent-codex</span></span><br><span class="line">  <span class="attr">config:</span></span><br><span class="line">    <span class="attr">providerName:</span> <span class="string">codex</span></span><br><span class="line">    <span class="attr">permissionMode:</span> <span class="string">never</span></span><br><span class="line">    <span class="attr">env:</span></span><br><span class="line">      <span class="attr">CODEX_HOME:</span> <span class="type">!!js</span> <span class="string">process.env.CODEX_HOME</span></span><br><span class="line">      <span class="attr">MAGPIE_CODEX_API_KEY:</span> <span class="type">!!js</span> <span class="string">process.env.MAGPIE_CODEX_API_KEY</span></span><br></pre></td></tr></table></figure>
+
+<p><code>never</code> 模式下，Codex 在原生沙箱内执行任务，超出权限的操作会直接失败。若插件支持自动审查且你接受该策略，可以选用 <code>approve-for-me</code>，将写入范围限定在工作区。</p>
+<p><code>!!js</code> 是 <a target="_blank" rel="noopener" href="https://dsh-docs.pages.dev/docs/cordis-tutorial/05-config">Cordis 加载表达式</a>，只加载来源可信的配置。</p>
+<h3 id="3-4-统一启动"><a href="#3-4-统一启动" class="headerlink" title="3.4 统一启动"></a>3.4 统一启动</h3><p>停止旧进程，创建启动脚本。它始终从测试目录启动，日常工作区在 UI 切换。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> &gt; <span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span> &lt;&lt;<span class="string">&#x27;EOF&#x27;</span></span><br><span class="line"><span class="comment">#!/usr/bin/env bash</span></span><br><span class="line"><span class="built_in">set</span> -euo pipefail</span><br><span class="line"><span class="built_in">umask</span> 077</span><br><span class="line">cfg=<span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab&quot;</span></span><br><span class="line"><span class="built_in">source</span> <span class="string">&quot;<span class="variable">$cfg</span>/paths.sh&quot;</span></span><br><span class="line"><span class="built_in">source</span> <span class="string">&quot;<span class="variable">$cfg</span>/secret.sh&quot;</span></span><br><span class="line"><span class="built_in">test</span> -n <span class="string">&quot;<span class="variable">$MAGPIE_CODEX_API_KEY</span>&quot;</span></span><br><span class="line"><span class="built_in">cd</span> <span class="string">&quot;<span class="variable">$HOME</span>/work/dsh-smoke&quot;</span></span><br><span class="line"><span class="built_in">exec</span> <span class="string">&quot;<span class="variable">$DSH_PREFIX</span>/bin/dsh&quot;</span> --profile web --patch <span class="string">&quot;<span class="variable">$cfg</span>/codex.patch.yml&quot;</span> \</span><br><span class="line">  --host 127.0.0.1 --port 3080 --no-open <span class="string">&quot;<span class="variable">$@</span>&quot;</span></span><br><span class="line">EOF</span><br><span class="line"><span class="built_in">chmod</span> 700 <span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span></span><br><span class="line"><span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span> --dump-config | grep -E <span class="string">&#x27;subagent-codex|subagent_codex|permissionMode&#x27;</span></span><br><span class="line"><span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>检查标准错误中是否出现 <code>unmatched target</code>、<code>unknown field</code> 或插件加载失败。<code>--dump-config</code> 只显示配置拼装结果，<code>!!js</code> 表达式要到运行时才会求值。第 5 节的测试 B 可以验证凭证是否生效。</p>
+<h2 id="4-搭建类似-omo-slim-的自动调度"><a href="#4-搭建类似-omo-slim-的自动调度" class="headerlink" title="4. 搭建类似 omo-slim 的自动调度"></a>4. 搭建类似 omo-slim 的自动调度</h2><h3 id="4-1-分清角色与权限"><a href="#4-1-分清角色与权限" class="headerlink" title="4.1 分清角色与权限"></a>4.1 分清角色与权限</h3><p>在 Standard 根会话的模型与推理菜单开启 <strong>Use Agent Teams</strong>。新建根会话时复查开关。普通 Subagent 也能自动委派，Teams 额外提供可持久化的共享任务板、依赖和认领。根 Agent 可以重新分配任务。每个根会话独立管理团队。共享看板只记录任务归属，文件写入仍需由主 Agent 协调。</p>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>执行环境</th>
+<th>交付物</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Orchestrator</td>
+<td>DSH 根会话</td>
+<td>拆分、验收条件、任务归属、最终答复</td>
+</tr>
+<tr>
+<td>Explorer</td>
+<td>原生子 Agent</td>
+<td>入口、调用链、受影响文件</td>
+</tr>
+<tr>
+<td>Librarian</td>
+<td>原生子 Agent</td>
+<td>必要时核对文档、版本与证据</td>
+</tr>
+<tr>
+<td>Oracle</td>
+<td>原生子 Agent</td>
+<td>设计选择、风险、回滚路径</td>
+</tr>
+<tr>
+<td>Fixer</td>
+<td><code>subagent_codex</code></td>
+<td>受限范围的实现和自测</td>
+</tr>
+<tr>
+<td>Reviewer</td>
+<td>独立原生子 Agent</td>
+<td>根据实际 diff 找出缺陷与遗漏</td>
+</tr>
+<tr>
+<td>Tester</td>
+<td>原生子 Agent</td>
+<td>独立运行测试并解释失败</td>
+</tr>
+</tbody></table>
+<blockquote class="markdown-alert markdown-alert-important"><p class="markdown-alert-title">IMPORTANT</p><p>角色名只描述分工。账户、模型路由和并发限制由运行环境控制。要让原生子 Agent 只读，请创建独立 Preset，移除编辑、任意 Shell 和其他可写工具，再检查实际开放的工具列表。</p>
+</blockquote>
+<p>DSH 负责把外部 Codex 的结果写入看板。需要 Codex 返工时，重新发起委派并附上前次上下文。</p>
+<h3 id="4-2-可复制的主-Agent-指令"><a href="#4-2-可复制的主-Agent-指令" class="headerlink" title="4.2 可复制的主 Agent 指令"></a>4.2 可复制的主 Agent 指令</h3><p>先在新根会话里粘贴以下指令。验收通过后，选择主 Preset 或第 6 节的 Persona 保存一份，作用范围限定为根会话。项目构建方法、只读目录和测试命令放在仓库文档中。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line">你是根会话的 Orchestrator。用户给出目标后，自主决定分工并负责验收。</span><br><span class="line">收到上级明确分派的单项任务时，只完成该项并直接向上级返回结果。</span><br><span class="line"></span><br><span class="line">1. 简单问答、查一个符号或改一个拼写直接完成。复杂任务先列验收标准和依赖。</span><br><span class="line">2. 可独立进行的代码探索、资料核对、设计评估分别交给原生子 Agent。</span><br><span class="line">   使用 Explorer、Librarian、Oracle 标明职责。分析阶段只读。</span><br><span class="line">3. 可用时在共享任务板创建任务、记录负责人和依赖。默认最多三个原生子任务</span><br><span class="line">   和一个 Codex 同时运行。同一文件在同一时间只交给一位写入者。</span><br><span class="line">4. 对跨文件功能、复杂修复和需要反复编译的实现，主动使用 subagent_codex。</span><br><span class="line">   发出一份完整任务书，包含工作目录、已知事实、可写文件、禁止事项、</span><br><span class="line">   测试命令和验收标准。要求返回修改清单、测试结果及未解决问题。</span><br><span class="line">   每次 Codex 调用独立，返工时补全必要事实和上次失败输出。</span><br><span class="line">5. Codex 完成后自行检查 git status、git diff 和新增文件。让独立 Reviewer</span><br><span class="line">   只读审查，让 Tester 运行验收测试。给 Reviewer 提供目标和工作区位置，</span><br><span class="line">   由其独立核对实现与需求。验证通过后再标记完成。</span><br><span class="line">6. 工具不可用或认证失败时停止重试，报告具体原因。普通任务可由原生工具接手。</span><br><span class="line">   用户指定验证 Codex 时只接受 Codex 实测结果。始终遵守现有权限，输出中隐藏密钥。</span><br><span class="line">7. 最后列出实际执行者、文件、测试结果和剩余风险。未执行的测试明确标注。</span><br></pre></td></tr></table></figure>
+
+<h3 id="4-3-进阶选项：为原生角色指定模型"><a href="#4-3-进阶选项：为原生角色指定模型" class="headerlink" title="4.3 进阶选项：为原生角色指定模型"></a>4.3 进阶选项：为原生角色指定模型</h3><p><a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/tool-subagent/README.md">官方委派工具</a>的当前接口允许每个委派目标使用独立 toolName，spawn 后端可通过 agentOptions 设默认路由。<strong>先核对已安装版本的 schema</strong>。以下属于可选实验，基础方案不依赖它。确认已有 <code>spawn</code>、包可解析、字段被支持后，另存为 <code>~/.config/dsh-lab/explorer.patch.yml</code>，替换 model 值。</p>
+<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="bullet">-</span> <span class="attr">insert:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">id:</span> <span class="string">lab-explorer</span></span><br><span class="line">      <span class="attr">name:</span> <span class="string">&#x27;@deepseek-ai/dsh-tool-subagent&#x27;</span></span><br><span class="line">      <span class="attr">config:</span></span><br><span class="line">        <span class="attr">provider:</span> <span class="string">spawn</span></span><br><span class="line">        <span class="attr">toolName:</span> <span class="string">delegate_explorer</span></span><br><span class="line">        <span class="attr">maxDepth:</span> <span class="number">1</span></span><br><span class="line">        <span class="attr">modelSelection:</span> <span class="literal">false</span></span><br><span class="line">        <span class="attr">agentOptions:</span></span><br><span class="line">          <span class="attr">provider:</span> <span class="string">magpie</span></span><br><span class="line">          <span class="attr">model:</span> <span class="string">REPLACE_WITH_FAST_MODEL_ID</span></span><br></pre></td></tr></table></figure>
+
+<p>用下列命令单独试启动，先停主实例。出现模块找不到、字段不支持或重复注册时，去掉额外 Patch，恢复第 3 节启动方式。核心包版本应与宿主保持一致。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">dsh --profile web --patch <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/explorer.patch.yml&quot;</span> --dump-config | grep -A 12 lab-explorer</span><br><span class="line"><span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span> --patch <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/explorer.patch.yml&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>确认工具可见后，将指令第 2 条补充为“代码探索优先使用 delegate_explorer”。在网关核实模型 ID。模型选择控制成本，工具权限决定可写范围。若有经过验证的只读 Preset，可在 config 中添加 <code>agentPreset</code> 指向其真实 ID。该扩展依赖包解析方式和作用域，未在 rc.5 实测，优先使用宿主提供的 Preset 设置。</p>
+<p>参考 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/team/agent-team/README.md">Agent Teams</a> 和 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/team/tool-agent-team/README.md">共享任务工具</a>。</p>
+<h2 id="5-验收双-Harness-和自动分派"><a href="#5-验收双-Harness-和自动分派" class="headerlink" title="5. 验收双 Harness 和自动分派"></a>5. 验收双 Harness 和自动分派</h2><h3 id="5-1-先准备无敏感信息的测试仓库"><a href="#5-1-先准备无敏感信息的测试仓库" class="headerlink" title="5.1 先准备无敏感信息的测试仓库"></a>5.1 先准备无敏感信息的测试仓库</h3><p>新开一个终端，仅在空白测试目录执行。以下命令拒绝覆盖已有文件或仓库。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">(</span><br><span class="line">  <span class="built_in">set</span> -eu</span><br><span class="line">  <span class="built_in">cd</span> <span class="string">&quot;<span class="variable">$HOME</span>/work/dsh-smoke&quot;</span></span><br><span class="line">  <span class="built_in">test</span> -z <span class="string">&quot;<span class="subst">$(ls -A)</span>&quot;</span> || &#123; <span class="built_in">echo</span> <span class="string">&#x27;目录非空，请检查并另选空目录&#x27;</span>; <span class="built_in">exit</span> 1; &#125;</span><br><span class="line">  git init -q</span><br><span class="line">  <span class="built_in">printf</span> <span class="string">&#x27;def add(a, b):\n    return a - b\n&#x27;</span> &gt; calculator.py</span><br><span class="line">  git add calculator.py</span><br><span class="line">  git -c user.name=<span class="string">&#x27;DSH Lab&#x27;</span> -c user.email=<span class="string">&#x27;lab@example.invalid&#x27;</span> commit -qm baseline</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>若 DSH 已在该目录生成文件，另选空目录，并同步更新 Web 工作区和后续命令的路径。原目录里的文件原样保留。</p>
+<h3 id="5-2-分项测试"><a href="#5-2-分项测试" class="headerlink" title="5.2 分项测试"></a>5.2 分项测试</h3><p>每次只发送一条，检查工具记录。可以在同一根会话先做 A、B，再开一个带第 4 节指令的根会话做 C。</p>
+<table>
+<thead>
+<tr>
+<th>测试</th>
+<th>发送给主 Agent 的内容</th>
+<th>通过标志</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A 原生</td>
+<td>请创建一个原生子 Agent，只读查看 calculator.py，解释缺陷并给出失败样例，保持文件原样。</td>
+<td>出现真实子任务，指出 3 + 2 的结果错误，工作区未改变</td>
+</tr>
+<tr>
+<td>B 外部</td>
+<td>必须调用 subagent_codex 修复 add，只允许改 calculator.py 和新增 test_calculator.py，用 unittest 覆盖正负数并执行测试。将改动留在工作区，保持 Git 提交历史不变。无法调用时直接报告。</td>
+<td>有 Codex 工具卡、网关 Responses 请求、真实变更和测试结果</td>
+</tr>
+<tr>
+<td>C 自动</td>
+<td>将计算器扩展成可从命令行调用的加减乘除工具，保留 add 接口，除零返回非零退出码，补充使用说明和测试。请自行分工，独立审查并验收，将改动留在工作区，保持 Git 提交历史不变。</td>
+<td>无须点名工具，主 Agent 自主派出实现与独立审查。以工具记录为准</td>
+</tr>
+<tr>
+<td>D 持续性</td>
+<td>刷新页面，待全部任务结束后重启服务，再打开原会话</td>
+<td>历史可读、根会话配置可核实。下一次 Codex 委派从新线程开始</td>
+</tr>
+</tbody></table>
+<p>在 WSL 中独立复查测试 B 和 C。先用 <code>git status</code> 找出未跟踪的新文件，再用 <code>git diff</code> 检查已跟踪文件的改动。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cd</span> <span class="string">&quot;<span class="variable">$HOME</span>/work/dsh-smoke&quot;</span></span><br><span class="line">git status --short</span><br><span class="line">git diff --check</span><br><span class="line">git diff -- calculator.py</span><br><span class="line">python3 -B -m unittest discover -v</span><br><span class="line">python3 -B -c <span class="string">&#x27;from calculator import add; assert add(3,2)==5 and add(-1,1)==0&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<p>确认 <code>unittest</code> 至少发现一个测试且全部通过。若显示 <code>Ran 0 tests</code>，先检查测试文件名和发现路径。测试 C 还需要按生成的 README 分别运行一次正常除法和一次除零，核对退出码。</p>
+<blockquote class="markdown-alert markdown-alert-tip"><p class="markdown-alert-title">TIP</p><p>如果测试 B 成功，测试 C 却没有自动派工，优先检查路由策略和主模型的工具调用能力。需要每次都调用指定工具时，可以在任务里点名该工具，或使用程序化调度。</p>
+</blockquote>
+<h2 id="6-逐个添加日常插件"><a href="#6-逐个添加日常插件" class="headerlink" title="6. 逐个添加日常插件"></a>6. 逐个添加日常插件</h2><p>以下都针对 <strong>web</strong> Profile。先在空闲时停服务并按第 8 节做快照，每次只装一个。重启 <code>~/.local/bin/start-dsh-lab</code>，强刷浏览器，检查已有会话、终端、模型列表和 Codex 工具。第三方插件可能在宿主用户权限下运行，安装前查看源码、发布记录和依赖变化。</p>
+<h3 id="6-1-Better-Sidebar"><a href="#6-1-Better-Sidebar" class="headerlink" title="6.1 Better Sidebar"></a>6.1 Better Sidebar</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">dsh plugin --profile web add dsh-better-sidebar@0.36.0</span><br></pre></td></tr></table></figure>
+
+<p>重启后按 Ctrl + Shift + R。建议将文件树固定在右侧、终端停靠底部，打开 Git Changes 核对第 5 节的变更。检查不同会话的终端目录。它依赖宿主提供的终端控制器，PTY 不可用时排查宿主。先单独验证 Better Sidebar，再逐个启用同类插件。</p>
+<h3 id="6-2-Agent-Persona"><a href="#6-2-Agent-Persona" class="headerlink" title="6.2 Agent Persona"></a>6.2 Agent Persona</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">dsh plugin --profile web add dsh-agent-persona@0.3.0</span><br></pre></td></tr></table></figure>
+
+<p>在 Web 设置找到 Agent Persona，创建开发工作区规则。先用 <code>realpath ~/work/dsh-smoke</code> 的结果做精确匹配，写入第 4 节指令。临时加入“被问及当前规则名时回复 DSH-LAB-01”，用匹配目录和另一目录各开一个新会话检查作用域，再移除标记。确认后再扩展到 <code>/home/jimmy/lingtech/</code> 等目录前缀。子任务被重复注入时，改用根会话 ID 规则或主 Preset。rc.5 上若没有效果，停用并回到手动注入。</p>
+<h3 id="6-3-Zotero-Workspace"><a href="#6-3-Zotero-Workspace" class="headerlink" title="6.3 Zotero Workspace"></a>6.3 Zotero Workspace</h3><p>在运行 DSH 的 WSL 内检查 Zotero。Windows Zotero 需要允许本机 API 访问。使用镜像网络时，请从 WSL 实测连接，并将 23119 端口的访问范围限定在本机。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl --noproxy <span class="string">&#x27;*&#x27;</span> --max-time 5 -i http://127.0.0.1:23119/api/</span><br></pre></td></tr></table></figure>
+
+<p>确认请求确实到达 Zotero 后再安装。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">dsh plugin --profile web add <span class="string">&quot;github:hudsonhou/dsh-zotero-workspace#v0.1.1&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>重启后在侧栏选择一个文献集合，打开 PDF，向会话加入一条测试引用。插件只读访问文库，加入会话的内容仍可能传给模型服务。若插件管理器不接受 GitHub URL，参考项目 README 的固定标签 tarball 方式。</p>
+<h3 id="6-4-C-C-语义导航和-MCP"><a href="#6-4-C-C-语义导航和-MCP" class="headerlink" title="6.4 C&#x2F;C++ 语义导航和 MCP"></a>6.4 C&#x2F;C++ 语义导航和 MCP</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">dsh --profile web --dump-config | grep -i -C 3 lsp</span><br><span class="line"><span class="built_in">command</span> -v clangd</span><br><span class="line">clangd --version</span><br></pre></td></tr></table></figure>
+
+<p>Ubuntu 缺少 clangd 时可执行 <code>sudo apt-get install clangd</code>。核对 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/lsp/lsp/README.md">LSP 服务</a>、<a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/lsp/lsp-stdio/README.md">stdio Provider</a> 和 <code>@deepseek-ai/dsh-tool-lsp</code>。若已挂载 stdio Provider，以下是其 <strong>config 下的字段片段</strong>，请合并到该 Provider 的 <code>config.servers</code> 映射中。</p>
+<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">servers:</span></span><br><span class="line">  <span class="attr">clangd:</span></span><br><span class="line">    <span class="attr">command:</span> <span class="string">clangd</span></span><br><span class="line">    <span class="attr">args:</span> [<span class="string">&#x27;--background-index&#x27;</span>]</span><br><span class="line">    <span class="attr">extensionToLanguage:</span></span><br><span class="line">      <span class="string">&#x27;.c&#x27;</span><span class="string">:</span> <span class="string">c</span></span><br><span class="line">      <span class="string">&#x27;.h&#x27;</span><span class="string">:</span> <span class="string">c</span></span><br><span class="line">      <span class="string">&#x27;.cpp&#x27;</span><span class="string">:</span> <span class="string">cpp</span></span><br><span class="line">      <span class="string">&#x27;.hpp&#x27;</span><span class="string">:</span> <span class="string">cpp</span></span><br></pre></td></tr></table></figure>
+
+<p>头文件按项目语言调整。Linux 内核建议使用对应编译配置生成的 compile_commands.json。要求 Agent 用 LSP 查一个已知符号的定义和引用，检查实际工具返回。若相关组件缺失，按宿主版本核对组件清单与语言服务配置。缺少 LSP 时可继续用文本搜索。</p>
+<p>MCP 优先从 <strong>Plugins → Connectors</strong> 添加并测试，只授权当前项目所需的工具。DSH 原生连接器和 Codex 自身 MCP 分开管理。用一个只读查询核实实际调用方，避免两个环境重复挂载同名工具。</p>
+<h3 id="6-5-尚未确认-rc-5-兼容性的插件"><a href="#6-5-尚未确认-rc-5-兼容性的插件" class="headerlink" title="6.5 尚未确认 rc.5 兼容性的插件"></a>6.5 尚未确认 rc.5 兼容性的插件</h3><table>
+<thead>
+<tr>
+<th>需求</th>
+<th>候选与检查点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>手机通知</td>
+<td><a target="_blank" rel="noopener" href="https://dpharness.com/plugin/icrefin/dsh-notify-push">Notify Push</a> 目录只记录了旧版安装。测试环境先接私有 ntfy，仅发状态，测试完成、报错和等待审批</td>
+</tr>
+<tr>
+<td>用量</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/discussions/1169">DSH Usage</a> 可辅助观察。两套 Harness 总开销以网关实际账单为准</td>
+</tr>
+<tr>
+<td>搜索与记忆</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/2275803244-cpu/dsh-session-search">Session Search</a> 用于会话内搜索。<a target="_blank" rel="noopener" href="https://github.com/modusensus/dsh-mneme">Mneme</a> 和 <a target="_blank" rel="noopener" href="https://github.com/lpf20200901/dsh-memory-delta">Memory Delta</a> 先选一个验证跨项目隔离</td>
+</tr>
+<tr>
+<td>服务器与代码托管</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/meyaomiao/DSH-server-deck">Server Deck</a>、<a target="_blank" rel="noopener" href="https://github.com/meyaomiao/dsh-github-workbench">GitHub Workbench</a>、<a target="_blank" rel="noopener" href="https://github.com/omdsh-dev/dsh-pr-inbox">PR Inbox</a> 先用只读测试账号，使用专用凭证</td>
+</tr>
+<tr>
+<td>阅读和审计</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/Johnblur/dsh-bilingual-reader">Bilingual Reader</a>、<a target="_blank" rel="noopener" href="https://github.com/xlennart/dsh-side-chat">Side Chat</a>、<a target="_blank" rel="noopener" href="https://github.com/lhh010/dsh-file-trace">File Trace</a> 先核对宿主版本及与侧栏的冲突</td>
+</tr>
+</tbody></table>
+<p>这些插件仍需逐项确认兼容性。查明包名、固定版本、兼容范围、安装脚本和读写权限后，在独立 DSH_HOME 中一次测试一个。</p>
+<h2 id="7-常驻运行和远程访问"><a href="#7-常驻运行和远程访问" class="headerlink" title="7. 常驻运行和远程访问"></a>7. 常驻运行和远程访问</h2><h3 id="7-1-本机与局域网"><a href="#7-1-本机与局域网" class="headerlink" title="7.1 本机与局域网"></a>7.1 本机与局域网</h3><p>首选回环监听。Windows 浏览器先试启动 URL。局域网临时访问可通过已配置的 WSL SSH 转发，在另一台电脑执行以下命令，将主机名和端口换成实际 SSH 入口。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ssh -N -L 3080:127.0.0.1:3080 jimmy@WSL_SSH_HOST</span><br></pre></td></tr></table></figure>
+
+<p>该命令假定 SSH 终点就是运行 DSH 的 WSL。浏览器打开同端口的回环启动 URL。若 SSH 终点是 Windows，先从 Windows 测试回环是否可达 WSL。</p>
+<p><strong>局域网直连</strong>只需监听 WSL 可绑定的具体局域网 IP。把脚本里的 <code>--host 127.0.0.1</code> 改成该地址，并使用受信证书配置 <code>--tls-cert</code> 和 <code>--tls-key</code>。证书就绪前沿用 SSH 转发。</p>
+<p>OpenCode 的 49374 端口规则只适用于原端口。需要直连 3080 时，先检查同名规则，再用管理员 PowerShell 创建限定来源的规则。</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">$WslId</span> = <span class="string">&#x27;&#123;40E0AC32-46A5-438A-A0B2-2B479E8F2E90&#125;&#x27;</span></span><br><span class="line"><span class="built_in">New-NetFirewallHyperVRule</span> <span class="literal">-Name</span> <span class="string">&#x27;WSL-DSH-3080&#x27;</span> <span class="literal">-DisplayName</span> <span class="string">&#x27;WSL DSH LAN&#x27;</span> <span class="literal">-Direction</span> Inbound <span class="literal">-VMCreatorId</span> <span class="variable">$WslId</span> <span class="literal">-Protocol</span> TCP <span class="literal">-LocalPorts</span> <span class="number">3080</span> <span class="literal">-RemoteAddresses</span> <span class="string">&#x27;192.168.2.0/24&#x27;</span> <span class="literal">-Action</span> Allow</span><br></pre></td></tr></table></figure>
+
+<p>撤销本条规则可执行 <code>Remove-NetFirewallHyperVRule -Name &#39;WSL-DSH-3080&#39;</code>。切换网络时重新检查实际可信网段。参考 <a target="_blank" rel="noopener" href="https://learn.microsoft.com/windows/wsl/networking">Microsoft WSL 网络说明</a>。</p>
+<h3 id="7-2-Cloudflare-Tunnel-Access"><a href="#7-2-Cloudflare-Tunnel-Access" class="headerlink" title="7.2 Cloudflare Tunnel + Access"></a>7.2 Cloudflare Tunnel + Access</h3><p>将 <code>cloudflared</code> 和 DSH 放在同一个 WSL 网络环境，DSH 继续监听 <code>127.0.0.1:3080</code>。把示例中的 <code>dsh.example.com</code> 换成自己的域名。</p>
+<blockquote class="markdown-alert markdown-alert-warning"><p class="markdown-alert-title">WARNING</p><p>接通 Tunnel 前，先在 Cloudflare Access 为整个域名配置仅本人可访问的策略。3080 端口保持对外关闭。接通后用未登录的无痕窗口验证，访问请求应先被 Access 拦截。</p>
+</blockquote>
+<ol>
+<li>将 Tunnel 的应用服务指向 <code>http://127.0.0.1:3080</code>。若 cloudflared 在独立容器，容器回环属于容器自身，先解决网络可达性。</li>
+<li>在当前版本确认支持下面两个参数后，以公网地址启动。保持 DSH 内置认证，使用独立域名根路径，正确传递 Host、Origin、WebSocket 升级和 Cookie。</li>
+<li>对整个 DSH 域名绕过共享缓存，避免会话或令牌进入缓存。确认拦截生效后，先通过 Access，再用 DSH 输出的带令牌公网 URL 登录。</li>
+<li>验证模型流式输出、终端、刷新和网络中断后的重连。Access 成功而 DSH 返回 403 时保留校验并检查域名、端口和 <code>Origin</code> 是否匹配。</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span> --public-url https://dsh.example.com/ --trusted-host dsh.example.com</span><br></pre></td></tr></table></figure>
+
+<p><code>--public-url</code> 只设置对外公布的地址；<code>--trusted-host</code> 负责信任域名。身份验证由 Access 和 DSH 登录共同完成。若本机 RC 不识别参数，先用 SSH，按 <a target="_blank" rel="noopener" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/web-app/README.md">官方 Web 部署说明</a>核对版本。Cloudflare 参考 <a target="_blank" rel="noopener" href="https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/">Access 自托管应用</a>。</p>
+<h3 id="7-3-用户级-systemd"><a href="#7-3-用户级-systemd" class="headerlink" title="7.3 用户级 systemd"></a>7.3 用户级 systemd</h3><p>仅在 <code>systemctl --user status</code> 可用时使用。先停止前台实例。在已选好 Node 的 Bash 运行，生成文件时将 Node 的 bin 路径写死，避免 systemd 不加载 NVM。切换 Node 后重建服务。以下默认使用本机模式，Tunnel 用户把上一节两个参数追加到 ExecStart 行末。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">mkdir</span> -p <span class="string">&quot;<span class="variable">$HOME</span>/.config/systemd/user&quot;</span></span><br><span class="line">node_bin=<span class="string">&quot;<span class="subst">$(dirname <span class="string">&quot;<span class="subst">$(command -v node)</span>&quot;</span>)</span>&quot;</span></span><br><span class="line"><span class="built_in">cat</span> &gt; <span class="string">&quot;<span class="variable">$HOME</span>/.config/systemd/user/dsh-lab.service&quot;</span> &lt;&lt;<span class="string">EOF</span></span><br><span class="line"><span class="string">[Unit]</span></span><br><span class="line"><span class="string">Description=DSH Web with Codex</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string">[Service]</span></span><br><span class="line"><span class="string">Type=simple</span></span><br><span class="line"><span class="string">Environment=&quot;PATH=$node_bin:/usr/local/bin:/usr/bin:/bin&quot;</span></span><br><span class="line"><span class="string">ExecStart=%h/.local/bin/start-dsh-lab</span></span><br><span class="line"><span class="string">Restart=on-failure</span></span><br><span class="line"><span class="string">RestartSec=5</span></span><br><span class="line"><span class="string">UMask=0077</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string">[Install]</span></span><br><span class="line"><span class="string">WantedBy=default.target</span></span><br><span class="line"><span class="string">EOF</span></span><br><span class="line">systemctl --user daemon-reload</span><br><span class="line">systemctl --user <span class="built_in">enable</span> --now dsh-lab.service</span><br><span class="line">systemctl --user status dsh-lab.service --no-pager</span><br></pre></td></tr></table></figure>
+
+<p>只在可信终端用 <code>journalctl --user -u dsh-lab.service -n 40 --no-pager</code> 查看启动 URL。日志可能含令牌。若找不到 pnpm，检查交互环境的 <code>command -v pnpm</code> 并将其真实目录加入服务 PATH。用户服务随用户管理器启动，不能保证 Windows 重启后自动拉起 WSL，也不能抵抗 <code>wsl --shutdown</code>。需要无人值守时单独验证 Windows 启动、WSL 生命周期和用户会话。参见 <a target="_blank" rel="noopener" href="https://learn.microsoft.com/windows/wsl/systemd">Microsoft systemd 指南</a>。</p>
+<h2 id="8-快照、升级和故障恢复"><a href="#8-快照、升级和故障恢复" class="headerlink" title="8. 快照、升级和故障恢复"></a>8. 快照、升级和故障恢复</h2><h3 id="8-1-停机保存一致副本"><a href="#8-1-停机保存一致副本" class="headerlink" title="8.1 停机保存一致副本"></a>8.1 停机保存一致副本</h3><p>保存编辑并等待任务完成。前台模式按 <code>Ctrl+C</code>，服务模式执行 <code>systemctl --user stop dsh-lab.service</code>。确认写入进程已停止，再检查剩余磁盘空间。</p>
+<blockquote class="markdown-alert markdown-alert-warning"><p class="markdown-alert-title">WARNING</p><p>完整快照包含会话、依赖、配置和凭证。请将它保存在 Git 仓库之外、仅本人可读的私有目录中。</p>
+</blockquote>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">(</span><br><span class="line">  <span class="built_in">set</span> -eu</span><br><span class="line">  <span class="built_in">umask</span> 077</span><br><span class="line">  <span class="built_in">source</span> <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab/paths.sh&quot;</span></span><br><span class="line">  snap=<span class="string">&quot;<span class="variable">$HOME</span>/dsh-snapshots/<span class="subst">$(date +%Y%m%d-%H%M%S)</span>&quot;</span></span><br><span class="line">  <span class="built_in">mkdir</span> -p <span class="string">&quot;<span class="variable">$snap</span>&quot;</span></span><br><span class="line">  node --version &gt; <span class="string">&quot;<span class="variable">$snap</span>/node.txt&quot;</span></span><br><span class="line">  npm list -g --prefix <span class="string">&quot;<span class="variable">$DSH_PREFIX</span>&quot;</span> --depth=0 &gt; <span class="string">&quot;<span class="variable">$snap</span>/npm.txt&quot;</span></span><br><span class="line">  <span class="built_in">cp</span> -a <span class="string">&quot;<span class="variable">$DSH_HOME</span>&quot;</span> <span class="string">&quot;<span class="variable">$snap</span>/dsh-home&quot;</span></span><br><span class="line">  <span class="built_in">cp</span> -a <span class="string">&quot;<span class="variable">$CODEX_HOME</span>&quot;</span> <span class="string">&quot;<span class="variable">$snap</span>/codex-home&quot;</span></span><br><span class="line">  <span class="built_in">cp</span> -a <span class="string">&quot;<span class="variable">$DSH_PREFIX</span>&quot;</span> <span class="string">&quot;<span class="variable">$snap</span>/prefix&quot;</span></span><br><span class="line">  <span class="built_in">cp</span> -a <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab&quot;</span> <span class="string">&quot;<span class="variable">$snap</span>/config&quot;</span></span><br><span class="line">  <span class="built_in">cp</span> -a <span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span> <span class="string">&quot;<span class="variable">$snap</span>/launcher&quot;</span></span><br><span class="line">  <span class="built_in">test</span> -s <span class="string">&quot;<span class="variable">$snap</span>/dsh-home/profiles/web/package.json&quot;</span></span><br><span class="line">  <span class="built_in">printf</span> <span class="string">&#x27;Snapshot: %s\n&#x27;</span> <span class="string">&quot;<span class="variable">$snap</span>&quot;</span></span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>服务单元如有自定义也另存一份。项目源码、未提交改动和外部网关不在此副本中，分别备份。pnpm 可能使用外部存储或绝对链接，目录快照适合同机同路径恢复，迁移到其他机器时需重新核对依赖路径。</p>
+<h3 id="8-2-升级与回滚"><a href="#8-2-升级与回滚" class="headerlink" title="8.2 升级与回滚"></a>8.2 升级与回滚</h3><ol>
+<li>记录宿主和 Node 版本，同时保存 Profile 的 <code>package.json</code> 和已有的 <code>pnpm-lock.yaml</code>。</li>
+<li>为新版分配独立的安装目录、会话库和端口，按第 5 节先验证宿主及官方 Codex，再逐个启用 UI 插件。</li>
+<li>单个插件出错时，优先在 Plugins 中禁用它，保留原有会话。也可以停机后选用下方对应的卸载命令，再重启服务并强制刷新页面。</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 仅选择有问题的一条执行</span></span><br><span class="line"><span class="comment"># dsh plugin --profile web remove dsh-better-sidebar</span></span><br><span class="line"><span class="comment"># dsh plugin --profile web remove dsh-agent-persona</span></span><br><span class="line"><span class="comment"># dsh plugin --profile web remove dsh-zotero-workspace</span></span><br></pre></td></tr></table></figure>
+
+<ol start="4">
+<li>宿主或数据库升级失败时，先停机，再从升级前的同一份快照恢复。下面的命令适用于沿用本文 rc.5 目录结构的同机恢复。执行前请替换 <code>REPLACE_TIMESTAMP</code>。</li>
+</ol>
+<blockquote class="markdown-alert markdown-alert-caution"><p class="markdown-alert-title">CAUTION</p><p>回滚会让会话库回到快照时刻。脚本把当前目录另存为 <code>.before-restore-*</code>，快照之后的会话需要从保留副本中查找。两份 SQLite 数据库应分开保存，直接合并可能损坏数据。</p>
+</blockquote>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">(</span><br><span class="line">  <span class="built_in">set</span> -eu</span><br><span class="line">  <span class="built_in">umask</span> 077</span><br><span class="line">  snap=<span class="string">&quot;<span class="variable">$HOME</span>/dsh-snapshots/REPLACE_TIMESTAMP&quot;</span></span><br><span class="line">  <span class="built_in">test</span> -f <span class="string">&quot;<span class="variable">$snap</span>/config/paths.sh&quot;</span></span><br><span class="line">  <span class="built_in">source</span> <span class="string">&quot;<span class="variable">$snap</span>/config/paths.sh&quot;</span></span><br><span class="line">  stamp=<span class="string">&quot;<span class="subst">$(date +%Y%m%d-%H%M%S)</span>&quot;</span></span><br><span class="line">  from=(dsh-home codex-home prefix config launcher)</span><br><span class="line">  to=(<span class="string">&quot;<span class="variable">$DSH_HOME</span>&quot;</span> <span class="string">&quot;<span class="variable">$CODEX_HOME</span>&quot;</span> <span class="string">&quot;<span class="variable">$DSH_PREFIX</span>&quot;</span> <span class="string">&quot;<span class="variable">$HOME</span>/.config/dsh-lab&quot;</span> <span class="string">&quot;<span class="variable">$HOME</span>/.local/bin/start-dsh-lab&quot;</span>)</span><br><span class="line">  <span class="keyword">for</span> item <span class="keyword">in</span> <span class="string">&quot;<span class="variable">$snap</span>&quot;</span>/&#123;dsh-home,codex-home,prefix,config,launcher&#125;; <span class="keyword">do</span> <span class="built_in">test</span> -e <span class="string">&quot;<span class="variable">$item</span>&quot;</span>; <span class="keyword">done</span></span><br><span class="line">  <span class="keyword">for</span> i <span class="keyword">in</span> 0 1 2 3 4; <span class="keyword">do</span></span><br><span class="line">    target=<span class="string">&quot;<span class="variable">$&#123;to[$i]&#125;</span>&quot;</span></span><br><span class="line">    <span class="keyword">if</span> <span class="built_in">test</span> -e <span class="string">&quot;<span class="variable">$target</span>&quot;</span>; <span class="keyword">then</span> <span class="built_in">mv</span> <span class="string">&quot;<span class="variable">$target</span>&quot;</span> <span class="string">&quot;<span class="variable">$target</span>.before-restore-<span class="variable">$stamp</span>&quot;</span>; <span class="keyword">fi</span></span><br><span class="line">    <span class="built_in">cp</span> -a <span class="string">&quot;<span class="variable">$snap</span>/<span class="variable">$&#123;from[$i]&#125;</span>&quot;</span> <span class="string">&quot;<span class="variable">$target</span>&quot;</span></span><br><span class="line">  <span class="keyword">done</span></span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>按快照 node.txt 选择原 Node 版本，重新加载 paths.sh，启动后核对历史、原生工具、Codex 委派及插件列表。若密钥在快照后轮换，重新写入现行密钥。恢复期间沿用快照锁定的依赖版本，待验收通过后再单独安排升级。</p>
+<h3 id="8-3-排错表"><a href="#8-3-排错表" class="headerlink" title="8.3 排错表"></a>8.3 排错表</h3><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>首先检查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>插件装了但页面没有</td>
+<td><code>command -v dsh</code>、DSH_HOME、web Profile、插件版本、重启和强刷</td>
+</tr>
+<tr>
+<td>Codex 工具缺失</td>
+<td>Standard 根会话、工具授权、Provider 和 tool 两行、是否有同名自定义工具</td>
+</tr>
+<tr>
+<td>首次委派 initialize 失败</td>
+<td>插件自带的原生 payload 和平台可选依赖。系统 CLI 能运行也无法证明插件完整</td>
+</tr>
+<tr>
+<td>401 &#x2F; 403</td>
+<td>区分 Access、DSH 登录和上游网关。核对密钥变量名及网关日志，日志中的密钥应脱敏</td>
+</tr>
+<tr>
+<td>404 或一开始流式输出就失败</td>
+<td>检查重复 &#x2F;v1、Responses 支持、流式代理及工具事件</td>
+</tr>
+<tr>
+<td>Codex 只能读</td>
+<td>实际工作区路径、文件属主、沙箱及 permissionMode；仅授予目标工作区所需的写入权限</td>
+</tr>
+<tr>
+<td>Agent 不派工</td>
+<td>先做 B 再做 C，核对调用工具能力、指令作用域与模型选择</td>
+</tr>
+<tr>
+<td>终端黑屏或卡在重连</td>
+<td>先回环直连，再看 WebSocket、Host、Origin、Cookie 和 Access 过期</td>
+</tr>
+<tr>
+<td>统计费用偏低</td>
+<td>分别查 DSH 和 Codex 两把密钥的账单；外部任务内部用量未必进入主会话</td>
+</tr>
+<tr>
+<td>配置改了没效果</td>
+<td>检查覆盖顺序：Bundle → Profile → DSH_HOME 全局 Patch → 命令行 Patch。用同一启动脚本 dump</td>
+</tr>
+</tbody></table>
+<p><strong>交付前检查</strong></p>
+<ul>
+<li><input disabled="" type="checkbox"> 重启后能打开旧会话。</li>
+<li><input disabled="" type="checkbox"> 原生子任务能返回可核对的证据。</li>
+<li><input disabled="" type="checkbox"> Codex 能修改测试仓库，独立运行的测试全部通过。</li>
+<li><input disabled="" type="checkbox"> 测试 C 中，主 Agent 自主完成分派、审查与验收。</li>
+<li><input disabled="" type="checkbox"> 未授权的访问请求被远程入口拦截。</li>
+<li><input disabled="" type="checkbox"> 版本记录和停机快照已保存，且可以读取。</li>
+</ul>
+
+  </div>
+</article>
+
+
+
+
+
+        <footer id="footer">
+  <div class="footer-main">
+    <div class="footer-left">
+      Copyright &copy;
+      
+      
+      2017-2026
+      Jimmy Ho
+      <div class="footer-version">当前呈现版本：c5056115</div>
+    </div>
+    <div class="footer-right">
+      <nav>
+        <ul>
+          <li><a target="_blank" rel="noopener" href="https://status.jimmyho.net/">服务器状态</a></li><!--
+       --><li><a href="/sitemap.xml">网站地图</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <div class="footer-license">
+    除非<a target="_blank" rel="noopener" href="https://creativecommons.org/policies/#license">另有说明</a>，本网站内容均采用
+    <a target="_blank" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener">知识共享署名—非商业性使用—相同方式共享 4.0 国际许可协议（CC BY-NC-SA 4.0）</a>许可。
+  </div>
+</footer>
+
+    </div>
+    <div id="floating-menu" class="floating-menu">
+  <div id="floating-menu-actions" class="floating-menu-actions" aria-hidden="true">
+    
+    
+      <a class="floating-action" href="/2026/12/24/mobile-arm-soc-manufacturing-lifecycle/" aria-label="下一篇" title="下一篇">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </a>
+    
+    <button id="floating-top" class="floating-action" type="button" aria-label="返回顶部" title="返回顶部" hidden>
+      <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+    </button>
+    
+      <button id="floating-share-toggle" class="floating-action" type="button" aria-label="分享文章" title="分享文章" data-share-title="在 WSL2 部署 DSH Web 与 Codex，搭建自动分派任务的多 Agent 工作台" data-share-url="https://blog.jimmyho.net/2026/12/24/dsh-codex-wsl2/" data-share-copied="复制成功！">
+        <i class="fa-solid fa-share-alt" aria-hidden="true"></i>
+      </button>
+    
+    <button id="theme-toggle" class="floating-action" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+      <i class="fa-solid fa-sun" aria-hidden="true"></i>
+    </button>
+    <a class="floating-action" href="/" aria-label="首页" title="首页">
+      <i class="fa-solid fa-home" aria-hidden="true"></i>
+    </a>
+  </div>
+
+  <button id="floating-menu-toggle" class="theme-toggle" type="button" aria-label="菜单" title="菜单" aria-expanded="false" aria-controls="floating-menu-actions">
+    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+  </button>
+  <div id="floating-share-status" class="floating-share-status" role="status" aria-live="polite"></div>
+</div>
+
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/js/main.js"></script>
+
+
+<script src="/js/theme-toggle.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+<!-- Giscus Comments -->
+
+
+
+
+</body>
+</html>
