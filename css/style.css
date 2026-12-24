@@ -2018,3 +2018,37 @@ pre {
   background: var(--code-bg);
   color: var(--code-text);
 }
+.cactus-diagram {
+  margin: 1.5rem 0;
+  text-align: center;
+}
+.cactus-diagram .diagram-view {
+  overflow: auto;
+  max-width: 100%;
+}
+.cactus-diagram .diagram-view svg {
+  display: block;
+  margin: auto;
+  height: auto;
+  width: 100%;
+  max-width: var(--diagram-width) !important;
+}
+.cactus-diagram .diagram-view.expanded svg {
+  width: var(--diagram-width);
+}
+.cactus-diagram button {
+  margin-top: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+.cactus-diagram pre {
+  text-align: left;
+  overflow: auto;
+}
+.cactus-diagram [hidden] {
+  display: none;
+}

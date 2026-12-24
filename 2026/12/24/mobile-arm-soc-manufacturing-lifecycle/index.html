@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="系统梳理现代手机 ARM SoC 从产品立项、架构设计、RTL、验证、物理实现、Tape-out、晶圆制造、封装测试，到 First Silicon、ATE&#x2F;SLT、Characterization、可靠性验证和大规模量产的完整流程。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="一颗手机 ARM SoC 是怎样诞生的？从立项、流片、回片到量产">
+<meta property="og:url" content="https://blog.jimmyho.net/2026/12/24/mobile-arm-soc-manufacturing-lifecycle/">
+<meta property="og:site_name" content="Jimmy&#39;s Blog">
+<meta property="og:description" content="系统梳理现代手机 ARM SoC 从产品立项、架构设计、RTL、验证、物理实现、Tape-out、晶圆制造、封装测试，到 First Silicon、ATE&#x2F;SLT、Characterization、可靠性验证和大规模量产的完整流程。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://blog.jimmyho.net/uploads/2026/09/mobile-arm-soc-lifecycle.svg">
+<meta property="article:published_time" content="2026-12-24T08:06:18.000Z">
+<meta property="article:modified_time" content="2026-12-24T08:06:18.000Z">
+<meta property="article:author" content="Jimmy Ho">
+<meta property="article:tag" content="ARM">
+<meta property="article:tag" content="ATE">
+<meta property="article:tag" content="SLT">
+<meta property="article:tag" content="SoC">
+<meta property="article:tag" content="半导体制造">
+<meta property="article:tag" content="芯片设计">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://blog.jimmyho.net/uploads/2026/09/mobile-arm-soc-lifecycle.svg">
+    
+    
+    
+      <link rel="canonical" href="https://blog.jimmyho.net/2026/12/24/mobile-arm-soc-manufacturing-lifecycle/">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/images/favicon.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/images/favicon-192x192.png" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+        
+      
+    
+    <!-- title -->
+    <title>一颗手机 ARM SoC 是怎样诞生的？从立项、流片、回片到量产</title>
+    <script>
+      (function() {
+        var theme = 'dark';
+        try {
+          theme = localStorage.getItem('cactus-theme') || 'dark';
+        } catch (error) {}
+        document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+      }());
+    </script>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/css/style.css">
+
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+		<script type="text/x-mathjax-config">
+		  MathJax.Hub.Config({
+			tex2jax: {
+			  skipTags: ['script', 'noscript', 'style', 'textarea', 'pre'],
+			  inlineMath: [['$','$']]
+			}
+		  });
+		</script>
+		<script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML' async></script>
+	
+<meta name="generator" content="Hexo 8.1.2"><!-- post-notices:style -->
+<style>
+.post-notice {
+  margin: 0 0 1.2em;
+  padding: 0.85em 1em;
+  border-left: 4px solid #d97706;
+  background: #fff7ed;
+  color: #7c2d12;
+  line-height: 1.7;
+}
+.post-notice p {
+  margin: 0;
+}
+.post-notice + .post-notice {
+  margin-top: -0.45em;
+}
+</style>
+</head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  
+  <div id="toc">
+    <ol class="toc">
+      <li class="toc-item toc-level-1 toc-post-title">
+        <a class="toc-link" href="#post-title"><span class="toc-text">一颗手机 ARM SoC 是怎样诞生的？从立项、流片、回片到量产</span></a>
+        
+          <div class="toc-post-children">
+      <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E4%BB%8E%E4%BA%A7%E5%93%81%E9%9C%80%E6%B1%82%E5%88%B0%E9%87%8F%E4%BA%A7"><span class="toc-number">1.</span> <span class="toc-text">一、从产品需求到量产</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E4%BA%A7%E5%93%81%E4%B8%8E%E6%9E%B6%E6%9E%84%EF%BC%9A%E6%8A%8A%E4%BD%BF%E7%94%A8%E5%9C%BA%E6%99%AF%E5%8F%98%E6%88%90%E8%AE%BE%E8%AE%A1%E6%8C%87%E6%A0%87"><span class="toc-number">2.</span> <span class="toc-text">二、产品与架构：把使用场景变成设计指标</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BA%A7%E5%93%81%E7%AB%8B%E9%A1%B9%E4%B8%8E%E5%B7%A5%E8%89%BA%E9%80%89%E6%8B%A9"><span class="toc-number">2.1.</span> <span class="toc-text">产品立项与工艺选择</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#IP-%E9%80%89%E5%9E%8B%E4%B8%8E%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84"><span class="toc-number">2.2.</span> <span class="toc-text">IP 选型与系统架构</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E8%8A%AF%E7%89%87%E8%AE%BE%E8%AE%A1%E4%B8%8E%E9%AA%8C%E8%AF%81%EF%BC%9A%E5%9B%9E%E7%89%87%E5%89%8D%E8%83%BD%E9%AA%8C%E8%AF%81%E4%BB%80%E4%B9%88"><span class="toc-number">3.</span> <span class="toc-text">三、芯片设计与验证：回片前能验证什么</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%BE%AE%E6%9E%B6%E6%9E%84%E4%B8%8E%E7%94%B5%E8%B7%AF%E5%AE%9E%E7%8E%B0"><span class="toc-number">3.1.</span> <span class="toc-text">微架构与电路实现</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%BD%AF%E4%BB%B6%E5%85%88%E8%A1%8C%E4%B8%8E%E7%A1%85%E5%89%8D%E9%AA%8C%E8%AF%81"><span class="toc-number">3.2.</span> <span class="toc-text">软件先行与硅前验证</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8F%AF%E6%B5%8B%E8%AF%95%E6%80%A7%E8%AE%BE%E8%AE%A1%E4%B8%8E%E9%80%BB%E8%BE%91%E7%BB%BC%E5%90%88"><span class="toc-number">3.3.</span> <span class="toc-text">可测试性设计与逻辑综合</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E7%89%A9%E7%90%86%E5%AE%9E%E7%8E%B0%E4%B8%8E%E5%88%B6%E9%80%A0%EF%BC%9A%E4%BB%8E%E7%BD%91%E8%A1%A8%E5%88%B0%E6%99%B6%E5%9C%86"><span class="toc-number">4.</span> <span class="toc-text">四、物理实现与制造：从网表到晶圆</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%B8%83%E5%B1%80%E3%80%81%E4%BE%9B%E7%94%B5%E4%B8%8E%E5%B8%83%E7%BA%BF"><span class="toc-number">4.1.</span> <span class="toc-text">布局、供电与布线</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%AD%BE%E6%A0%B8%E4%B8%8E%E6%B5%81%E7%89%87"><span class="toc-number">4.2.</span> <span class="toc-text">签核与流片</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8E%A9%E6%A8%A1%E3%80%81%E6%99%B6%E5%9C%86%E4%B8%8E%E8%89%AF%E7%8E%87"><span class="toc-number">4.3.</span> <span class="toc-text">掩模、晶圆与良率</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%B0%81%E8%A3%85%E4%B8%8E%E6%B5%8B%E8%AF%95%EF%BC%9A%E6%80%8E%E6%A0%B7%E7%AD%9B%E5%87%BA%E5%8F%AF%E7%94%A8%E7%9A%84%E8%8A%AF%E7%89%87"><span class="toc-number">5.</span> <span class="toc-text">五、封装与测试：怎样筛出可用的芯片</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%99%B6%E5%9C%86%E6%8E%A2%E9%92%88%E6%B5%8B%E8%AF%95%E4%B8%8E%E5%B0%81%E8%A3%85"><span class="toc-number">5.1.</span> <span class="toc-text">晶圆探针测试与封装</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%88%90%E5%93%81%E6%B5%8B%E8%AF%95%E4%B8%8E%E8%87%AA%E5%8A%A8%E6%B5%8B%E8%AF%95%E8%AE%BE%E5%A4%87"><span class="toc-number">5.2.</span> <span class="toc-text">成品测试与自动测试设备</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E5%9B%9E%E7%89%87%E4%B8%8E%E8%B0%83%E8%AF%95%EF%BC%9A%E4%BB%8E%E7%AC%AC%E4%B8%80%E6%AC%A1%E4%B8%8A%E7%94%B5%E5%88%B0%E7%B3%BB%E7%BB%9F%E9%AA%8C%E8%AF%81"><span class="toc-number">6.</span> <span class="toc-text">六、回片与调试：从第一次上电到系统验证</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%B7%A5%E7%A8%8B%E6%A0%B7%E7%89%87%E4%B8%8E%E9%A6%96%E6%AC%A1%E5%90%AF%E5%8A%A8"><span class="toc-number">6.1.</span> <span class="toc-text">工程样片与首次启动</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%A1%85%E5%90%8E%E9%AA%8C%E8%AF%81%E4%B8%8E%E9%97%AE%E9%A2%98%E4%BF%AE%E5%A4%8D"><span class="toc-number">6.2.</span> <span class="toc-text">硅后验证与问题修复</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%B3%BB%E7%BB%9F%E7%BA%A7%E6%B5%8B%E8%AF%95%EF%BC%88SLT%EF%BC%89"><span class="toc-number">6.3.</span> <span class="toc-text">系统级测试（SLT）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%B5%8B%E8%AF%95%E6%9D%BF%E3%80%81%E6%B2%BB%E5%85%B7%E4%B8%8E%E8%AF%AF%E5%88%A4"><span class="toc-number">6.4.</span> <span class="toc-text">测试板、治具与误判</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E9%87%8F%E4%BA%A7%EF%BC%9A%E5%8F%AF%E9%9D%A0%E6%80%A7%E3%80%81%E8%89%AF%E7%8E%87%E4%B8%8E%E6%88%90%E6%9C%AC"><span class="toc-number">7.</span> <span class="toc-text">七、量产：可靠性、良率与成本</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8F%AF%E9%9D%A0%E6%80%A7%E4%B8%8E%E9%87%8F%E4%BA%A7%E7%AD%9B%E9%80%89"><span class="toc-number">7.1.</span> <span class="toc-text">可靠性与量产筛选</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%B1%E6%95%88%E5%88%86%E6%9E%90%E4%B8%8E%E6%95%B4%E6%9C%BA%E5%AF%BC%E5%85%A5"><span class="toc-number">7.2.</span> <span class="toc-text">失效分析与整机导入</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81%E5%9B%9E%E5%88%B0-Android%EF%BC%9A%E4%B8%80%E5%B8%A7%E7%94%BB%E9%9D%A2%E8%83%8C%E5%90%8E%E7%9A%84%E7%A1%AC%E4%BB%B6"><span class="toc-number">8.</span> <span class="toc-text">八、回到 Android：一帧画面背后的硬件</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%80%8E%E6%A0%B7%E8%AF%BB%E6%87%82%E4%B8%80%E6%AC%A1%E8%B0%83%E9%A2%91"><span class="toc-number">8.1.</span> <span class="toc-text">怎样读懂一次调频</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%B9%E6%98%93%E6%B7%B7%E6%B7%86%E7%9A%84%E9%87%8C%E7%A8%8B%E7%A2%91%E4%B8%8E%E6%9C%AF%E8%AF%AD"><span class="toc-number">8.2.</span> <span class="toc-text">容易混淆的里程碑与术语</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%86%99%E5%9C%A8%E6%9C%80%E5%90%8E"><span class="toc-number">8.3.</span> <span class="toc-text">写在最后</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">8.4.</span> <span class="toc-text">参考资料</span></a></li></ol></li></ol>
+          </div>
+        
+      </li>
+    </ol>
+  </div>
+</div>
+
+    
+    <div class="content index py4  post-content-shell">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 id="post-title" class="posttitle p-name" itemprop="name headline">
+        一颗手机 ARM SoC 是怎样诞生的？从立项、流片、回片到量产
+    </h1>
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">Jimmy Ho</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-24T08:06:18.000Z" class="dt-published" itemprop="datePublished">2026-12-24</time>
+        
+        (Updated: <time datetime="2026-12-24T08:06:18.000Z" class="dt-updated" itemprop="dateModified">2026-12-24</time>)
+        
+      
+    </div>
+
+
+      
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/ARM/" rel="tag">ARM</a>, <a class="p-category" href="/tags/ATE/" rel="tag">ATE</a>, <a class="p-category" href="/tags/SLT/" rel="tag">SLT</a>, <a class="p-category" href="/tags/SoC/" rel="tag">SoC</a>, <a class="p-category" href="/tags/%E5%8D%8A%E5%AF%BC%E4%BD%93%E5%88%B6%E9%80%A0/" rel="tag">半导体制造</a>, <a class="p-category" href="/tags/%E8%8A%AF%E7%89%87%E8%AE%BE%E8%AE%A1/" rel="tag">芯片设计</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <!-- post-notices:start -->
+<div class="note note-warning post-notice post-notice-ai post-notice-ai-partial">
+  <p>本文在写作过程中使用了 AI 辅助，内容可能存在遗漏或错误，请结合可靠来源核验。</p>
+</div>
+<!-- post-notices:end -->
+<p>在 Android 上排查相机预览掉帧，我会先看线程调度、CPU 频率和每一帧耗时。可如果 CPU 已经跑到高频，画面还是偶尔卡一下，下一步该看哪里？</p>
+<p>沿着一帧图像往下追，传感器送来的数据要经过 ISP 处理，写入内存，再由显示控制器按时读出。此时 GPU 可能在渲染界面，NPU 也在跑识别模型。它们共享的片上互连和内存带宽，早在这颗芯片流片前就已经分配过预算。</p>
+<p>我想沿着这条线往回看，弄清楚一颗手机 SoC 从纸面上的性能目标，到能在数百万部手机里稳定工作，中间究竟要经过哪些环节。</p>
+<span id="more"></span>
+
+<blockquote class="markdown-alert markdown-alert-note"><p class="markdown-alert-title">NOTE</p><p>本文从 Android 软件工程师的视角出发。我没有亲历全部环节，对不熟悉的部分使用了 AI 辅助整理，并参考公开资料交叉核对。不同厂商的分工、工位名称和样片交付顺序会有差异，欢迎同行指正。</p>
+</blockquote>
+<h2 id="一、从产品需求到量产"><a href="#一、从产品需求到量产" class="headerlink" title="一、从产品需求到量产"></a>一、从产品需求到量产</h2><p>读这张图时，可以先沿左侧追踪芯片的实物流转，再沿右侧看软件团队如何在芯片还没造出来时准备启动代码。<strong>流片</strong>是交付版图，<strong>回片</strong>是拿到工程样片，<strong>量产</strong>还要回答良率、可靠性和成本能否达标。</p>
+<p><img src="/uploads/2026/09/mobile-arm-soc-lifecycle.svg" alt="手机 SoC 全局流程图，芯片设计与软件开发并行，在回片时汇合，验证结果反馈到设计和量产测试"></p>
+<p><a href="/uploads/2026/09/mobile-arm-soc-lifecycle.svg">放大查看流程图</a></p>
+<p>以相机预览为例，架构团队先估算每帧需要搬多少数据，软件团队可以用模型测试缓冲区管理。等样片回来，双方才能把预测值与真机的带宽、延迟和功耗放在一起比较。发现差距后，先确认问题落在哪一层，再决定改驱动、调参数，还是改下一版芯片。</p>
+<h2 id="二、产品与架构：把使用场景变成设计指标"><a href="#二、产品与架构：把使用场景变成设计指标" class="headerlink" title="二、产品与架构：把使用场景变成设计指标"></a>二、产品与架构：把使用场景变成设计指标</h2><h3 id="产品立项与工艺选择"><a href="#产品立项与工艺选择" class="headerlink" title="产品立项与工艺选择"></a>产品立项与工艺选择</h3><h4 id="从一段-4K-视频算起"><a href="#从一段-4K-视频算起" class="headerlink" title="从一段 4K 视频算起"></a>从一段 4K 视频算起</h4><p>“支持 4K 录像”写进产品需求只占一行。要把它变成芯片规格，团队还得问清楚，目标是每秒 30 帧还是 60 帧？是否同时开启多摄、防抖和实时预览？在怎样的环境温度下，要连续录多久？</p>
+<p>假设目标是 4K 60 fps，每帧的时间预算约为 <strong>16.7 ms</strong>。按 3840 × 2160、8 bit YUV 4:2:0 紧密排列计算，仅一路未压缩画面，每秒写入的数据量就有 3840 × 2160 × 1.5 × 60 ≈ <strong>0.75 GB&#x2F;s</strong>。再读一次，读写合计约 1.49 GB&#x2F;s。实际流量还取决于中间缓冲区、压缩、缓存命中和其他并发任务。</p>
+<p>有了这样的场景，产品团队才能和工程团队讨论取舍。</p>
+<table>
+<thead>
+<tr>
+<th>需要回答的问题</th>
+<th>落到芯片上的约束</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>用户希望获得什么体验？</td>
+<td>帧率、持续性能、端到端延迟</td>
+</tr>
+<tr>
+<td>手机能散掉多少热？</td>
+<td>峰值功耗、持续功耗、降频策略</td>
+</tr>
+<tr>
+<td>这颗芯片能卖多少钱？</td>
+<td>裸片面积、封装、测试时间和良率</td>
+</tr>
+<tr>
+<td>何时要交付整机？</td>
+<td>IP 交付、流片窗口、样片和整机验证周期</td>
+</tr>
+</tbody></table>
+<p>芯片设计常用 <strong>PPA</strong> 概括性能（Performance）、功耗（Power）和面积（Area）。产品能否按时上市，还要看成本与良率。</p>
+<h4 id="工艺、Foundry-与封装方案"><a href="#工艺、Foundry-与封装方案" class="headerlink" title="工艺、Foundry 与封装方案"></a>工艺、Foundry 与封装方案</h4><p>在大规模展开 RTL 设计之前，团队通常会评估代工厂（Foundry）、工艺节点、SRAM、I&#x2F;O 与 PHY、金属层、供电和封装方案。部分选择会随面积与功耗估算的变化而调整。</p>
+<p>代工厂提供的工艺设计套件（PDK）描述器件模型、互连寄生参数和版图规则。配合标准单元库、I&#x2F;O 库与 SRAM 编译器，设计工具才能回答下面这些问题。</p>
+<ul>
+<li>一个 NAND 门占多大面积？</li>
+<li>一段金属线的电阻、电容有多大？</li>
+<li>两条线之间至少要留多少间距？</li>
+<li>电压降到 0.6 V、温度升到 125 °C 时，某条路径还能否按时完成？</li>
+</ul>
+<h3 id="IP-选型与系统架构"><a href="#IP-选型与系统架构" class="headerlink" title="IP 选型与系统架构"></a>IP 选型与系统架构</h3><h4 id="一帧画面经过哪些模块"><a href="#一帧画面经过哪些模块" class="headerlink" title="一帧画面经过哪些模块"></a>一帧画面经过哪些模块</h4><p>手机 SoC 通常由自研模块和授权 IP 共同组成。以拍摄视频为例，沿着数据流可以看到几组分工。</p>
+<pre class="mermaid-source"><code>flowchart TB
+    sensor[图像传感器] --&gt; isp[ISP 图像处理]
+    isp --&gt;|写入图像| bus[片上互连 NoC]
+    bus &lt;--&gt; mem[内存控制器与 LPDDR]
+    bus --&gt;|读取画面| display[显示控制器]
+    bus --&gt;|读取图像| npu[NPU 推理]
+    bus --&gt;|读取视频帧| codec[视频编码器]
+    codec --&gt; ufs[UFS 存储]</code></pre>
+
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>在系统中承担的工作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU、GPU、NPU、DSP</td>
+<td>运行应用、渲染界面、执行推理与信号处理</td>
+</tr>
+<tr>
+<td>ISP、视频编解码器、显示控制器</td>
+<td>处理传感器数据、压缩视频、输出预览画面</td>
+</tr>
+<tr>
+<td>片上互连（NoC）、系统缓存、DDR 控制器</td>
+<td>在各个模块之间搬运、缓存和调度数据</td>
+</tr>
+<tr>
+<td>SMMU、GIC</td>
+<td>为设备访问提供地址转换与隔离，向 CPU 分发中断</td>
+</tr>
+<tr>
+<td>UFS、USB、PCIe 控制器</td>
+<td>连接存储和外部设备</td>
+</tr>
+</tbody></table>
+<p>Arm 提供 Cortex CPU 核、互连、GIC、SMMU 等 IP，也定义了 AMBA AXI、CHI 等接口规范。采用 Arm 指令集并不意味着整颗 SoC 的模块都来自 Arm。厂商会根据授权、研发能力和上市周期选择自研或采购。</p>
+<h4 id="System-Architecture——决定-SoC“长什么样”"><a href="#System-Architecture——决定-SoC“长什么样”" class="headerlink" title="System Architecture——决定 SoC“长什么样”"></a>System Architecture——决定 SoC“长什么样”</h4><p>系统架构师要决定 CPU 集群怎么划分、各级缓存做多大、DDR 配置几个通道，以及哪些设备需要硬件缓存一致性。对相机来说，ISP 写出的图像能否直接交给下一个模块使用，和数据格式、地址映射、缓存一致性及同步方式都有关系。多一次整帧拷贝，就可能多一轮内存读写。</p>
+<h4 id="NoC-与-QoS"><a href="#NoC-与-QoS" class="headerlink" title="NoC 与 QoS"></a>NoC 与 QoS</h4><p>显示控制器需要在固定时间内取到像素。即使一秒内的平均带宽足够，某一次读取被其他模块长时间阻塞，显示缓冲区也可能耗尽。</p>
+<p>片上网络（NoC）通过仲裁优先级、带宽限制和在途请求数量等机制实现服务质量（QoS）目标。排查掉帧时，把显示欠载事件、内存控制器计数器和 GPU 任务时间线对齐，往往比只看 CPU 平均负载更有用。</p>
+<h4 id="Power-Architecture：手机-SoC-的核心问题"><a href="#Power-Architecture：手机-SoC-的核心问题" class="headerlink" title="Power Architecture：手机 SoC 的核心问题"></a>Power Architecture：手机 SoC 的核心问题</h4><p>为了让手机在待机时关掉闲置模块、录像时又能持续工作，架构阶段就要划分时钟域、电压域和电源域。例如 NPU 断电后，哪些寄存器要保留？与常开域相连的信号如何隔离？重新上电后由谁恢复状态？</p>
+<p>设计人员通常用 UPF 描述低功耗意图，并在验证阶段检查电源切换。到了 Linux，驱动可用的频率与电压组合（OPP）、电源域控制和热管理策略，都受到这些硬件选择的约束。</p>
+<h2 id="三、芯片设计与验证：回片前能验证什么"><a href="#三、芯片设计与验证：回片前能验证什么" class="headerlink" title="三、芯片设计与验证：回片前能验证什么"></a>三、芯片设计与验证：回片前能验证什么</h2><h3 id="微架构与电路实现"><a href="#微架构与电路实现" class="headerlink" title="微架构与电路实现"></a>微架构与电路实现</h3><h4 id="以-NPU-为例"><a href="#以-NPU-为例" class="headerlink" title="以 NPU 为例"></a>以 NPU 为例</h4><p>系统架构决定是否需要 NPU，微架构则决定它怎样执行任务。下面是一种简化的组织方式。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">NPU</span><br><span class="line"> ├─ Command Processor</span><br><span class="line"> ├─ DMA</span><br><span class="line"> ├─ Local SRAM</span><br><span class="line"> ├─ Tensor Engine</span><br><span class="line"> │   ├─ MAC Array</span><br><span class="line"> │   ├─ Vector ALU</span><br><span class="line"> │   └─ Accumulator</span><br><span class="line"> └─ AXI / CHI Interface</span><br></pre></td></tr></table></figure>
+
+<p>具体设计包括：</p>
+<ul>
+<li>MAC Array Size</li>
+<li>SRAM Capacity</li>
+<li>Pipeline Depth</li>
+<li>Outstanding Transaction</li>
+<li>DMA Channel</li>
+<li>Data Format</li>
+<li>INT8 &#x2F; FP16 &#x2F; BF16</li>
+<li>Clock Frequency</li>
+</ul>
+<p>以分块矩阵乘法为例，扩大 MAC 阵列可以提高峰值算力，但如果 DMA 来不及把下一块数据搬进本地 SRAM，更多计算单元也只能等待。阵列大小、片上存储和搬运能力要一起评估。</p>
+<p>CPU 也有类似的取舍。取指、译码、重命名、发射、执行和退休各阶段，都要在吞吐量、延迟和功耗之间权衡。采用授权 CPU 核可以减少从零开发的工作量，具体能配置或修改哪些部分取决于 IP 与授权条款。</p>
+<h4 id="Coding——RTL-只是其中一部分"><a href="#Coding——RTL-只是其中一部分" class="headerlink" title="Coding——RTL 只是其中一部分"></a>Coding——RTL 只是其中一部分</h4><p>数字电路设计常用 Verilog、SystemVerilog 或 VHDL 描述寄存器之间的数据传递与逻辑运算。以这个同步复位的计数器为例。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">always_ff @(posedge clk) begin</span><br><span class="line">    if (!reset_n)</span><br><span class="line">        counter &lt;= 0;</span><br><span class="line">    else if (enable)</span><br><span class="line">        counter &lt;= counter + 1;</span><br><span class="line">end</span><br></pre></td></tr></table></figure>
+
+<p>在时钟上升沿，若复位信号有效，寄存器清零。否则，只有使能信号有效时才加一，其余时间保持原值。综合工具会据此推导出寄存器、加法器和选择逻辑。</p>
+<h4 id="Analog-Mixed-Signal-并不是-RTL"><a href="#Analog-Mixed-Signal-并不是-RTL" class="headerlink" title="Analog &#x2F; Mixed-Signal 并不是 RTL"></a>Analog &#x2F; Mixed-Signal 并不是 RTL</h4><p>处理器中的寄存器和组合逻辑可以用 RTL 描述，锁相环（PLL）、DDR PHY、SerDes 及模数转换器还要处理连续变化的电压、噪声与时序。模拟团队会进行晶体管级设计、SPICE 仿真和版图验证，再把可用于系统仿真的行为模型、时序信息与物理版图交给集成团队。</p>
+<p>例如驱动写入 PLL 配置后，需要等到锁定信号有效才能切换时钟。等待多久、超时如何恢复，需要模拟、数字和固件团队共同约定。</p>
+<h3 id="软件先行与硅前验证"><a href="#软件先行与硅前验证" class="headerlink" title="软件先行与硅前验证"></a>软件先行与硅前验证</h3><h4 id="软件开发不会等回片"><a href="#软件开发不会等回片" class="headerlink" title="软件开发不会等回片"></a>软件开发不会等回片</h4><p>芯片还在设计时，软件团队就可以根据寄存器手册和地址映射，准备 Boot ROM、可信固件、引导程序、Linux 设备树和驱动。虚拟平台（如 Arm FVP）或 QEMU 能让部分软件提前运行，前提是模型实现了相关设备。</p>
+<p>以相机驱动为例，模型可以帮助验证初始化顺序、错误处理和中断响应。至于传感器在真机上能否稳定出图，还要等真实时钟、电源和接口参与测试。</p>
+<h4 id="Pre-Silicon-Verification"><a href="#Pre-Silicon-Verification" class="headerlink" title="Pre-Silicon Verification"></a>Pre-Silicon Verification</h4><p>硅前验证的目标是在交付版图之前找出设计与规格不一致的地方。功能仿真、形式验证、跨时钟域检查和原型验证各自覆盖不同问题。把它们放到同一个 DMA 场景里，就能看清分工。</p>
+<h4 id="Simulation-与-UVM"><a href="#Simulation-与-UVM" class="headerlink" title="Simulation 与 UVM"></a>Simulation 与 UVM</h4><p>验证团队可以用 SystemVerilog 和 UVM 搭建测试环境，产生读写请求，用参考模型预测结果，再把实际输出与预期逐项比较。</p>
+<p>正常拷贝只是起点。如果 DMA 正在传输时 CPU 发起复位，同时发生调频，中断是否会丢失？驱动能否识别未完成的请求？这类偶发的事件组合往往比单次读写更值得反复测试。</p>
+<h4 id="Formal-Verification"><a href="#Formal-Verification" class="headerlink" title="Formal Verification"></a>Formal Verification</h4><p>有些规则适合直接写成断言。例如互斥的两个主设备不能在同一周期同时获得总线授权，空 FIFO 不能接受读操作。形式验证工具可以在给定模型和约束下证明这些性质，或返回一条违反断言的事件序列。约束若排除了真实硬件可能出现的输入，证明能覆盖的范围也会随之缩小。</p>
+<h4 id="CDC-RDC"><a href="#CDC-RDC" class="headerlink" title="CDC &#x2F; RDC"></a>CDC &#x2F; RDC</h4><p>CPU、GPU、NPU、DDR 和常开模块可能工作在不同的时钟域。信号跨域时，接收端可能在输入变化的瞬间采样，触发亚稳态。单比特状态可以用同步器，多比特数据常用握手协议或异步 FIFO，避免接收端拼出一个从未发送过的值。</p>
+<p>CDC（Clock Domain Crossing）检查跨时钟域的数据传递，RDC（Reset Domain Crossing）关注独立复位造成的风险。例如发送端复位时，接收端会不会把状态变化误当成一次有效传输？</p>
+<h4 id="Emulation-和-FPGA-Prototype"><a href="#Emulation-和-FPGA-Prototype" class="headerlink" title="Emulation 和 FPGA Prototype"></a>Emulation 和 FPGA Prototype</h4><p>要运行引导程序、Linux 甚至 Android，逐周期软件仿真的成本很高。硬件仿真器（Emulator）便于观察内部信号，FPGA 原型通常能以更高速度运行长时间负载。两者都能提前暴露驱动与硬件的接口分歧，但原型上的运行频率不能直接当作最终芯片的性能。</p>
+<h3 id="可测试性设计与逻辑综合"><a href="#可测试性设计与逻辑综合" class="headerlink" title="可测试性设计与逻辑综合"></a>可测试性设计与逻辑综合</h3><h4 id="DFT——为了生产测试而设计"><a href="#DFT——为了生产测试而设计" class="headerlink" title="DFT——为了生产测试而设计"></a>DFT——为了生产测试而设计</h4><p>DFT：</p>
+<blockquote>
+<p>Design For Test</p>
+</blockquote>
+<p>解决的问题是：</p>
+<blockquote>
+<p>芯片造出来以后，怎么高效率检测内部几十亿晶体管形成的逻辑是否存在制造缺陷？</p>
+</blockquote>
+<p>常见结构包括：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">Scan Chain</span><br><span class="line">MBIST</span><br><span class="line">LBIST</span><br><span class="line">JTAG</span><br><span class="line">Boundary Scan</span><br></pre></td></tr></table></figure>
+
+<p>例如正常模式：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">FF → Logic → FF</span><br></pre></td></tr></table></figure>
+
+<p>Scan Mode 下可以把大量 Flip-Flop 串起来：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">ScanIn</span><br><span class="line">  ↓</span><br><span class="line">FF → FF → FF → FF</span><br><span class="line">                  ↓</span><br><span class="line">               ScanOut</span><br></pre></td></tr></table></figure>
+
+<p>ATE 就能够控制内部状态并观察结果。</p>
+<p>ATPG：</p>
+<blockquote>
+<p>Automatic Test Pattern Generation</p>
+</blockquote>
+<p>则根据 Fault Model 自动生成工厂测试 Pattern。</p>
+<p>常见 Fault Model 包括：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">Stuck-at</span><br><span class="line">Transition</span><br><span class="line">Bridging</span><br><span class="line">Cell-Aware Fault</span><br></pre></td></tr></table></figure>
+
+<p>DFT 不是 Tape-out 后才考虑，而必须在设计阶段就加入。</p>
+<h4 id="Logic-Synthesis"><a href="#Logic-Synthesis" class="headerlink" title="Logic Synthesis"></a>Logic Synthesis</h4><p>综合工具在时钟、面积和功耗约束下，把 RTL 映射成标准单元网表。条件分支可能变成多路选择器，寄存器对应触发器，加法器则由一组逻辑单元实现。</p>
+<p>即使逻辑功能相同，驱动能力不同的单元也会占用不同面积，带来不同的输入电容、延迟和功耗。选择哪一种，要结合实际负载和时序余量。</p>
+<h4 id="RTL-和后端并不是瀑布流程"><a href="#RTL-和后端并不是瀑布流程" class="headerlink" title="RTL 和后端并不是瀑布流程"></a>RTL 和后端并不是瀑布流程</h4><p>假设目标频率是 3.8 GHz，布局后关键路径却只能支持 3.4 GHz。后端团队会先检查长连线、拥塞和单元驱动能力。如果瓶颈来自一个周期内串联了太多逻辑，RTL 团队可能要增加流水级，并重新验证延迟变化对上下游的影响。</p>
+<h2 id="四、物理实现与制造：从网表到晶圆"><a href="#四、物理实现与制造：从网表到晶圆" class="headerlink" title="四、物理实现与制造：从网表到晶圆"></a>四、物理实现与制造：从网表到晶圆</h2><h3 id="布局、供电与布线"><a href="#布局、供电与布线" class="headerlink" title="布局、供电与布线"></a>布局、供电与布线</h3><h4 id="物理设计的输入与输出"><a href="#物理设计的输入与输出" class="headerlink" title="物理设计的输入与输出"></a>物理设计的输入与输出</h4><p>物理设计团队接收网表、工艺规则、标准单元库、存储器等硬宏的物理模型和时序约束，决定每个单元放在哪里、如何供电、信号线从哪里走。最终交付的是能够制造的几何版图。</p>
+<h4 id="Floorplan"><a href="#Floorplan" class="headerlink" title="Floorplan"></a>Floorplan</h4><p>首先决定大模块在 Die 上放在哪里。</p>
+<p>例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">┌─────────────────────────────┐</span><br><span class="line">│          GPU       NPU      │</span><br><span class="line">├─────────────────────────────┤</span><br><span class="line">│        CPU Cluster          │</span><br><span class="line">├─────────────────────────────┤</span><br><span class="line">│          SLC                │</span><br><span class="line">├─────────────┬───────────────┤</span><br><span class="line">│     ISP     │     DSP       │</span><br><span class="line">├─────────────┴───────────────┤</span><br><span class="line">│ DDR PHY   UFS PHY  PCIe PHY │</span><br><span class="line">└─────────────────────────────┘</span><br></pre></td></tr></table></figure>
+
+<p>Macro 放置会直接影响：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">Wire Length</span><br><span class="line">Latency</span><br><span class="line">Timing</span><br><span class="line">Power</span><br><span class="line">Congestion</span><br><span class="line">Thermal</span><br></pre></td></tr></table></figure>
+
+<p>例如 CPU 和共享 Cache 放得太远，会增加线延迟和功耗。</p>
+<h4 id="Power-Delivery-Network"><a href="#Power-Delivery-Network" class="headerlink" title="Power Delivery Network"></a>Power Delivery Network</h4><p>电源环、金属条带、供电网格与过孔阵列共同把电流送到各个模块。用最简单的直流模型估算，压降 ΔV &#x3D; I × R。同一条供电路径上，电流越大，末端能得到的电压就越低。大块 GPU 或 NPU 放在哪里，也会影响附近需要预留多少供电资源。</p>
+<h4 id="Placement-CTS-Routing"><a href="#Placement-CTS-Routing" class="headerlink" title="Placement &#x2F; CTS &#x2F; Routing"></a>Placement &#x2F; CTS &#x2F; Routing</h4><ol>
+<li><strong>布局（Placement）</strong>。在硬宏之间放置标准单元，尽量缩短关键路径，并留出布线空间。</li>
+<li><strong>时钟树综合（CTS）</strong>。插入缓冲器、规划时钟网络，控制时钟到达不同寄存器的偏差和插入延迟。</li>
+<li><strong>布线（Routing）</strong>。利用各层金属和过孔完成连接，提取实际寄生电阻、电容，再检查时序。若关键路径失去余量，就要回头调整。</li>
+</ol>
+<h3 id="签核与流片"><a href="#签核与流片" class="headerlink" title="签核与流片"></a>签核与流片</h3><h4 id="流片前的最后检查"><a href="#流片前的最后检查" class="headerlink" title="流片前的最后检查"></a>流片前的最后检查</h4><p>签核（Signoff）需要多项检查同时满足交付要求。芯片在典型条件下跑通仿真，仍可能在低电压、高负载或某个工艺角下失效。</p>
+<h4 id="STA-与-PVT-Corner"><a href="#STA-与-PVT-Corner" class="headerlink" title="STA 与 PVT Corner"></a>STA 与 PVT Corner</h4><p>静态时序分析（STA）检查数据能否在采样边沿前及时到达（Setup），以及边沿后能否保持足够久（Hold）。异步复位释放还涉及恢复与移除时间（Recovery &#x2F; Removal）。</p>
+<p>工艺、电压和温度合称 PVT。团队会组合不同工艺角、工作电压和温度分析时序。最慢路径和最快路径可能出现在不同条件下，需要分别检查。</p>
+<h4 id="Power-IR-EM"><a href="#Power-IR-EM" class="headerlink" title="Power &#x2F; IR &#x2F; EM"></a>Power &#x2F; IR &#x2F; EM</h4><p>大批计算单元同时切换时，瞬态电流会迅速增加。如果供电网络上的压降过大，局部电压就可能低于时序分析的假设。签核时还要评估动态功耗、漏电以及长期高电流密度造成的电迁移（EM）风险。</p>
+<h4 id="DRC-LVS"><a href="#DRC-LVS" class="headerlink" title="DRC &#x2F; LVS"></a>DRC &#x2F; LVS</h4><p><strong>DRC</strong> 检查线宽、间距、过孔包围和金属密度等是否满足制造规则。<strong>LVS</strong> 则从版图提取器件与连接关系，对照设计网表检查短路、断路或连接错误。两项检查回答的是不同问题，一条满足最小线宽要求的金属线依然可能连错端点。</p>
+<h4 id="Tape-out"><a href="#Tape-out" class="headerlink" title="Tape-out"></a>Tape-out</h4><p>签核通过后，设计团队把冻结版本的版图数据（通常为 GDSII 或 OASIS）交付给代工厂。这一交付节点称为 <strong>Tape-out（流片）</strong>。此时交出去的是制造所需的数据，距离拿到可上电的芯片还有掩模制备、晶圆加工、切割和封装等步骤。</p>
+<h3 id="掩模、晶圆与良率"><a href="#掩模、晶圆与良率" class="headerlink" title="掩模、晶圆与良率"></a>掩模、晶圆与良率</h3><h4 id="Mask-Data-Preparation-与-OPC"><a href="#Mask-Data-Preparation-与-OPC" class="headerlink" title="Mask Data Preparation 与 OPC"></a>Mask Data Preparation 与 OPC</h4><p>版图交给代工厂后，还要经过掩模数据准备。光刻时，邻近图形会影响晶圆上实际形成的轮廓，线端可能缩短，拐角也可能变圆。光学邻近效应校正（OPC）会预先调整掩模图形，尽量让制造出来的形状接近设计目标。</p>
+<h4 id="Wafer-Fabrication"><a href="#Wafer-Fabrication" class="headerlink" title="Wafer Fabrication"></a>Wafer Fabrication</h4><p>真正的 silicon 制造由大量工艺步骤反复叠加完成。</p>
+<p>极度简化可以表示为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">Deposition</span><br><span class="line">  ↓</span><br><span class="line">Photoresist</span><br><span class="line">  ↓</span><br><span class="line">Lithography</span><br><span class="line">  ↓</span><br><span class="line">Etch</span><br><span class="line">  ↓</span><br><span class="line">Ion Implantation</span><br><span class="line">  ↓</span><br><span class="line">CMP</span><br><span class="line">  ↓</span><br><span class="line">Clean</span><br></pre></td></tr></table></figure>
+
+<p>不断重复，最终构建：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">Transistor</span><br><span class="line">   ↓</span><br><span class="line">Contact</span><br><span class="line">   ↓</span><br><span class="line">M1</span><br><span class="line">   ↓</span><br><span class="line">Via</span><br><span class="line">   ↓</span><br><span class="line">M2</span><br><span class="line">   ↓</span><br><span class="line">...</span><br><span class="line">   ↓</span><br><span class="line">Top Metal</span><br></pre></td></tr></table></figure>
+
+<p>一整张 300 mm Wafer 上会同时制造很多颗 Die。</p>
+<h4 id="Yield：为什么-Die-面积非常重要"><a href="#Yield：为什么-Die-面积非常重要" class="headerlink" title="Yield：为什么 Die 面积非常重要"></a>Yield：为什么 Die 面积非常重要</h4><p>假设一片晶圆有 500 颗可测裸片（Die），其中 350 颗通过晶圆测试，这一步的良率就是 <strong>350 ÷ 500 &#x3D; 70%</strong>。后续封装和成品测试还会引入额外损耗。</p>
+<p>在其他条件相近时，裸片面积越大，每片晶圆能切出的裸片越少，单颗裸片遇到随机缺陷的概率也越高。因此架构评审里增加一块缓存的决定，最终会体现在每颗合格芯片的成本上。</p>
+<h2 id="五、封装与测试：怎样筛出可用的芯片"><a href="#五、封装与测试：怎样筛出可用的芯片" class="headerlink" title="五、封装与测试：怎样筛出可用的芯片"></a>五、封装与测试：怎样筛出可用的芯片</h2><h3 id="晶圆探针测试与封装"><a href="#晶圆探针测试与封装" class="headerlink" title="晶圆探针测试与封装"></a>晶圆探针测试与封装</h3><h4 id="CP-Wafer-Sort"><a href="#CP-Wafer-Sort" class="headerlink" title="CP &#x2F; Wafer Sort"></a>CP &#x2F; Wafer Sort</h4><p>晶圆加工完成后，探针台（Prober）把待测裸片对准探针卡（Probe Card）。自动测试设备（ATE）通过探针接触焊盘或凸点，施加信号并读取响应。这一步常被称为 CP（Chip Probing）、Wafer Sort 或 Wafer Test。</p>
+<p>典型项目包括连通性、漏电、扫描测试、存储器自检和部分功能测试。结果会按裸片坐标记录在晶圆图（Wafer Map）上。封装厂据此挑选合格裸片，减少把昂贵的封装资源用在已知坏片上的机会。</p>
+<h4 id="Dicing-与-Packaging"><a href="#Dicing-与-Packaging" class="headerlink" title="Dicing 与 Packaging"></a>Dicing 与 Packaging</h4><p>晶圆经切割（Dicing）分成单颗裸片，随后进入封装。封装负责把芯片上密集的连接点引到电路板可以使用的接口，同时提供机械保护、供电与散热路径。</p>
+<p>手机空间有限，一些设计采用堆叠封装（PoP），把内存封装叠放在处理器封装上。信号路径、封装高度、散热和组装良率都需要在早期一起评估。</p>
+<h3 id="成品测试与自动测试设备"><a href="#成品测试与自动测试设备" class="headerlink" title="成品测试与自动测试设备"></a>成品测试与自动测试设备</h3><h4 id="FT-ATE"><a href="#FT-ATE" class="headerlink" title="FT &#x2F; ATE"></a>FT &#x2F; ATE</h4><p>完成封装后，分选机（Handler）把芯片送入测试座（Socket），ATE 通过负载板（Load Board）连接芯片。成品测试（FT）能够检查封装引入的开路、短路，也可以在规定的温度、电压和频率下复测关键功能并进行分档。</p>
+<h4 id="CP-和-FT-的区别"><a href="#CP-和-FT-的区别" class="headerlink" title="CP 和 FT 的区别"></a>CP 和 FT 的区别</h4><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>晶圆测试 CP</th>
+<th>成品测试 FT</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>被测对象</td>
+<td>晶圆上的裸片</td>
+<td>已封装的芯片</td>
+</tr>
+<tr>
+<td>常见接触方式</td>
+<td>探针台与探针卡</td>
+<td>分选机、负载板与测试座</td>
+</tr>
+<tr>
+<td>主要目的</td>
+<td>提前筛掉缺陷裸片</td>
+<td>检查封装后的电气与功能表现</td>
+</tr>
+</tbody></table>
+<p>两道工序都可以用 ATE。CP 和 FT 描述测试发生的阶段，ATE 指执行测试的设备。各阶段具体测哪些项目，取决于可接触的引脚、测试时间和缺陷成本。</p>
+<h2 id="六、回片与调试：从第一次上电到系统验证"><a href="#六、回片与调试：从第一次上电到系统验证" class="headerlink" title="六、回片与调试：从第一次上电到系统验证"></a>六、回片与调试：从第一次上电到系统验证</h2><h3 id="工程样片与首次启动"><a href="#工程样片与首次启动" class="headerlink" title="工程样片与首次启动"></a>工程样片与首次启动</h3><h4 id="回片：First-Silicon"><a href="#回片：First-Silicon" class="headerlink" title="回片：First Silicon"></a>回片：First Silicon</h4><p>研发团队拿到首批可用于调试的工程样片，通常称为回片（First Silicon）。A0、A1 等名称常用来区分芯片修订版本，ES 则指工程样片，具体命名随厂商而异。</p>
+<p>团队会尽量选取不同晶圆、不同位置的样片做对比。如果同一套启动代码只在部分样片上失败，这些来源信息有助于区分个体差异、板级问题和系统性设计缺陷。</p>
+<h4 id="Silicon-Bring-up"><a href="#Silicon-Bring-up" class="headerlink" title="Silicon Bring-up"></a>Silicon Bring-up</h4><p>第一次上电，通常先确认电源轨、时钟和复位状态，再用 JTAG 等调试接口检查处理器能否执行 Boot ROM。如果串口打印出 <code>BootROM Start</code>，就有证据表明从取指到访问 UART 的这条最小路径已经跑通。其余核心、外设和内存仍需分别验证。</p>
+<p>一个常见的调试顺序是先跑通片上 SRAM 和串口，再初始化 DDR、访问启动存储，随后检查多核、中断与定时器，最终启动 Linux 和 Android。具体顺序取决于启动介质和平台设计。</p>
+<h4 id="DDR-Bring-up-为什么尤其关键"><a href="#DDR-Bring-up-为什么尤其关键" class="headerlink" title="DDR Bring-up 为什么尤其关键"></a>DDR Bring-up 为什么尤其关键</h4><p>早期启动代码可以暂时使用片上 SRAM，但加载完整系统镜像通常需要外部内存。固件要配置内存控制器和 DDR PHY，通过训练寻找合适的读写采样窗口。</p>
+<p>如果某块板在低频能启动、切到高频就失败，可以记录各通道训练结果，再分别扫描频率、电压和温度。固定软件版本，交叉更换样片与板卡，观察问题跟着哪一项变化，比盲目重试启动更有价值。</p>
+<h3 id="硅后验证与问题修复"><a href="#硅后验证与问题修复" class="headerlink" title="硅后验证与问题修复"></a>硅后验证与问题修复</h3><h4 id="各模块要验证什么"><a href="#各模块要验证什么" class="headerlink" title="各模块要验证什么"></a>各模块要验证什么</h4><p>样片完成启动后，验证团队会逐步从单模块测试过渡到并发测试。</p>
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>重点项目</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU</td>
+<td>多核一致性、中断、空闲状态切换、调频</td>
+</tr>
+<tr>
+<td>GPU</td>
+<td>渲染正确性、持续负载、温度与显存访问</td>
+</tr>
+<tr>
+<td>NPU</td>
+<td>INT8 与 FP16 精度、DMA、并发推理</td>
+</tr>
+<tr>
+<td>DDR</td>
+<td>训练、刷新、带宽、延迟、长时间压力测试</td>
+</tr>
+<tr>
+<td>外设</td>
+<td>UFS、USB、PCIe、显示与相机接口</td>
+</tr>
+</tbody></table>
+<p>例如，单跑相机和单跑推理都通过后，还要让两者同时工作，并在运行中切换频率。这样更容易暴露资源争用和电源状态切换的问题。</p>
+<h4 id="Characterization：不是-Pass-Fail，而是测边界"><a href="#Characterization：不是-Pass-Fail，而是测边界" class="headerlink" title="Characterization：不是 Pass &#x2F; Fail，而是测边界"></a>Characterization：不是 Pass &#x2F; Fail，而是测边界</h4><p>功能测试关心在规定条件下能不能工作，特性表征（Characterization）还要找出可工作的边界。固定温度，在不同电压和频率组合下重复负载，把通过与失败的点画成 Shmoo 图，就能看到某个频率下的最低工作电压，以及某个电压下的最高稳定频率。</p>
+<p>工程团队会综合多颗样片、温度范围和负载类型，预留电压与时序余量，再制定 CPU、GPU、NPU 等模块的工作点表。单颗样片能跑到的最高频率，不能直接当作整批产品的保证值。</p>
+<h4 id="Pre-Silicon-Model-与真实-Silicon-对账"><a href="#Pre-Silicon-Model-与真实-Silicon-对账" class="headerlink" title="Pre-Silicon Model 与真实 Silicon 对账"></a>Pre-Silicon Model 与真实 Silicon 对账</h4><p>假设硅前模型预测 CPU 在 3.5 GHz 下消耗 2.8 W，样片实测却是 3.3 W。先检查测量边界是否相同，例如是否都包含缓存与供电损耗，再核对电压、温度、工作负载及实际驻留频率。排除测量差异后，才有依据回查漏电、时钟树或模型中的活动率假设。这里的数值仅用于说明排查方法。</p>
+<h4 id="Silicon-Bug-怎么处理"><a href="#Silicon-Bug-怎么处理" class="headerlink" title="Silicon Bug 怎么处理"></a>Silicon Bug 怎么处理</h4><table>
+<thead>
+<tr>
+<th>处理方式</th>
+<th>适用情形与代价</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>软件规避</td>
+<td>改变操作顺序、插入等待或禁用某种模式，需要评估性能损失</td>
+</tr>
+<tr>
+<td>固件或配置调整</td>
+<td>通过已有寄存器、微码或熔丝配置调整行为，受预留能力限制</td>
+</tr>
+<tr>
+<td>金属层工程变更（Metal ECO）</td>
+<td>在布局和备用单元允许时修改连线，需要重新签核和制样</td>
+</tr>
+<tr>
+<td>重新设计与流片（Re-spin）</td>
+<td>现有硬件无法规避时，修改逻辑或物理设计，再次验证并制造</td>
+</tr>
+</tbody></table>
+<p>决定采用哪条路径时，除了看能否复现和修复，还要估算缺陷影响的用户范围、长期可靠性和上市窗口。</p>
+<h3 id="系统级测试（SLT）"><a href="#系统级测试（SLT）" class="headerlink" title="系统级测试（SLT）"></a>系统级测试（SLT）</h3><h4 id="SLT——为什么-ATE-PASS-还不够"><a href="#SLT——为什么-ATE-PASS-还不够" class="headerlink" title="SLT——为什么 ATE PASS 还不够"></a>SLT——为什么 ATE PASS 还不够</h4><p>系统级测试（SLT）把芯片接到带有内存、存储和电源管理器件的测试板上，启动固件或操作系统，运行接近实际使用的负载。研发阶段可以用它复现复杂问题，量产阶段则会把有筛选价值的场景压缩到限定的测试时间内。</p>
+<h4 id="为什么-SLT-能发现-ATE-难以发现的问题"><a href="#为什么-SLT-能发现-ATE-难以发现的问题" class="headerlink" title="为什么 SLT 能发现 ATE 难以发现的问题"></a>为什么 SLT 能发现 ATE 难以发现的问题</h4><p>一颗芯片可能通过扫描测试、存储器自检和单项计算测试，却在 CPU、GPU 和 NPU 同时运行并切换频率时重启。一种可能的原因是负载突变带来瞬态压降，恰好让某条路径失去时序余量。</p>
+<p>要验证这个猜测，需要把电源波形、时钟切换记录和失败日志对齐。缓存一致性、互连拥塞或驱动同步错误也可能产生相似症状。系统测试提供复现条件，具体原因还需要回到更细的测量。</p>
+<h3 id="测试板、治具与误判"><a href="#测试板、治具与误判" class="headerlink" title="测试板、治具与误判"></a>测试板、治具与误判</h3><h4 id="SLT-中的-UDP-板是什么"><a href="#SLT-中的-UDP-板是什么" class="headerlink" title="SLT 中的 UDP 板是什么"></a>SLT 中的 UDP 板是什么</h4><p>在一些手机 SoC 团队 &#x2F; SLT 平台中，会把用于 SLT 的系统测试板称为 UDP Board。</p>
+<p>需要注意：</p>
+<blockquote>
+<p><strong>“UDP Board”不是像 ATE、SLT、DUT 一样具有完全统一行业展开的标准缩写。</strong></p>
+</blockquote>
+<p>不同公司或设备供应商可能采用不同内部命名。</p>
+<p>但在这里讨论的功能上，它可以理解为：</p>
+<blockquote>
+<p><strong>承载 DUT、LPDDR、Storage、PMIC、Clock、Board Controller 等资源，让 SoC 能像真实系统一样启动并运行 SLT Workload 的测试板。</strong></p>
+</blockquote>
+<p>典型结构：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">                 SLT Host</span><br><span class="line">                    │</span><br><span class="line">              Board Controller</span><br><span class="line">                    │</span><br><span class="line">     ┌──────────────┼──────────────┐</span><br><span class="line">     │              │              │</span><br><span class="line">   Power          Reset          UART</span><br><span class="line">     │</span><br><span class="line">     ▼</span><br><span class="line">   DUT SoC</span><br><span class="line">   │     │</span><br><span class="line">LPDDR   UFS</span><br><span class="line">   │</span><br><span class="line">Linux / SLT Test</span><br></pre></td></tr></table></figure>
+
+<p>因此：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">ATE Load Board ≈ Tester Adapter</span><br><span class="line"></span><br><span class="line">SLT UDP Board ≈ Minimal System Motherboard</span><br></pre></td></tr></table></figure>
+
+<h4 id="焊接-UDP-与-Socket-治具-UDP"><a href="#焊接-UDP-与-Socket-治具-UDP" class="headerlink" title="焊接 UDP 与 Socket &#x2F; 治具 UDP"></a>焊接 UDP 与 Socket &#x2F; 治具 UDP</h4><table>
+<thead>
+<tr>
+<th>连接方式</th>
+<th>适合场景</th>
+<th>主要取舍</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>将芯片焊接到测试板</td>
+<td>初次启动、表征、建立参考板</td>
+<td>连接稳定，更换样片耗时</td>
+</tr>
+<tr>
+<td>用测试座和治具夹持芯片</td>
+<td>大批量筛选、自动上下料</td>
+<td>更换快，需要维护触点并控制接触压力</td>
+</tr>
+</tbody></table>
+<p>量产时，设备可以依次装入芯片、压紧、启动、执行测试、记录结果和卸料。同一套治具反复接触不同芯片，测试座本身也成了需要监控的变量。</p>
+<h4 id="Socket-为什么可能影响信号质量"><a href="#Socket-为什么可能影响信号质量" class="headerlink" title="Socket 为什么可能影响信号质量"></a>Socket 为什么可能影响信号质量</h4><p>与直接焊接相比，可拆卸触点会引入额外的电阻、电感和寄生电容。对于 LPDDR、PCIe 或 USB 等高速接口，这些变化可能压缩信号裕量。大电流负载下，接触电阻也可能造成额外压降。实际影响取决于测试座设计、走线和工作速率。</p>
+<h4 id="Socket-还会产生-False-Fail"><a href="#Socket-还会产生-False-Fail" class="headerlink" title="Socket 还会产生 False Fail"></a>Socket 还会产生 False Fail</h4><p>良品因为接触不良被判为坏片，称为误判（False Fail）。常见原因包括触点磨损、氧化、污染或压合不均。量产线会跟踪插拔次数、清洁周期和各工位的复测通过率。若某个工位突然出现大量同类型失败，应先检查治具，再判断整批芯片是否异常。</p>
+<h4 id="Golden-UDP-Golden-DUT"><a href="#Golden-UDP-Golden-DUT" class="headerlink" title="Golden UDP &#x2F; Golden DUT"></a>Golden UDP &#x2F; Golden DUT</h4><p>Golden DUT 是已知表现稳定的参考样片，Golden UDP 是经过验证的参考测试板。排查时，每次只替换一个变量。</p>
+<ol>
+<li>在可疑工位上运行参考样片。如果参考样片也失败，先查供电、散热和接触条件。</li>
+<li>把可疑样片放到已验证的兼容工位，用同一软件和负载复测。</li>
+<li>记录错误是否跟随样片、测试座或板卡迁移，再决定拆板分析还是返修工位。</li>
+</ol>
+<p>焊接参考板可以提供基准数据，但不能像测试座那样直接换片。比较两者时还要考虑连接方式本身带来的差异。</p>
+<h4 id="ATE-与-SLT-到底如何分工"><a href="#ATE-与-SLT-到底如何分工" class="headerlink" title="ATE 与 SLT 到底如何分工"></a>ATE 与 SLT 到底如何分工</h4><p>可以用一张表总结：</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>ATE</th>
+<th>SLT</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>视角</td>
+<td>芯片 &#x2F; 测试仪器</td>
+<td>完整系统</td>
+</tr>
+<tr>
+<td>核心方法</td>
+<td>Pattern &#x2F; DFT &#x2F; 精密测量</td>
+<td>Boot + Software + Workload</td>
+</tr>
+<tr>
+<td>Scan &#x2F; ATPG</td>
+<td>强</td>
+<td>通常不是重点</td>
+</tr>
+<tr>
+<td>MBIST</td>
+<td>强</td>
+<td>可间接覆盖</td>
+</tr>
+<tr>
+<td>DC 参数</td>
+<td>强</td>
+<td>弱</td>
+</tr>
+<tr>
+<td>Leakage</td>
+<td>强</td>
+<td>非主要目标</td>
+</tr>
+<tr>
+<td>精确 Timing</td>
+<td>强</td>
+<td>间接</td>
+</tr>
+<tr>
+<td>IP 间复杂交互</td>
+<td>有限</td>
+<td>强</td>
+</tr>
+<tr>
+<td>OS</td>
+<td>通常不需要</td>
+<td>常用</td>
+</tr>
+<tr>
+<td>CPU&#x2F;GPU&#x2F;NPU 并发</td>
+<td>有限</td>
+<td>很适合</td>
+</tr>
+<tr>
+<td>Power&#x2F;Thermal Interaction</td>
+<td>有限</td>
+<td>强</td>
+</tr>
+<tr>
+<td>Throughput</td>
+<td>很重要</td>
+<td>同样重要但单测通常更长</td>
+</tr>
+<tr>
+<td>主要目标</td>
+<td>结构&#x2F;电气&#x2F;制造筛选</td>
+<td>系统级筛选</td>
+</tr>
+</tbody></table>
+<h2 id="七、量产：可靠性、良率与成本"><a href="#七、量产：可靠性、良率与成本" class="headerlink" title="七、量产：可靠性、良率与成本"></a>七、量产：可靠性、良率与成本</h2><h3 id="可靠性与量产筛选"><a href="#可靠性与量产筛选" class="headerlink" title="可靠性与量产筛选"></a>可靠性与量产筛选</h3><h4 id="Burn-in-与-Reliability-Qualification"><a href="#Burn-in-与-Reliability-Qualification" class="headerlink" title="Burn-in 与 Reliability Qualification"></a>Burn-in 与 Reliability Qualification</h4><p>老化筛选（Burn-in）在规定的温度、电压与时间条件下施加应力，希望尽早筛出可能发生早期失效的个体。是否采用、覆盖多少产品，要根据可靠性目标与成本决定。</p>
+<p>可靠性鉴定（Qualification）通常针对代表性样本，按计划开展高温工作寿命（HTOL）、高加速温湿度应力（HAST）、温度循环等试验，评估设计、工艺和封装能否满足目标使用条件。一次功能测试通过，回答不了长期使用后的表现。</p>
+<h4 id="Binning"><a href="#Binning" class="headerlink" title="Binning"></a>Binning</h4><p>同一版图制造出的芯片，在漏电、最高频率和最低工作电压上仍会有差异。厂商依据测试结果分档（Binning），例如把能在规定功耗内达到目标频率的芯片分到同一性能等级。频率达标但漏电超出预算的样片，未必适合相同的手机产品。</p>
+<h4 id="Yield-Ramp"><a href="#Yield-Ramp" class="headerlink" title="Yield Ramp"></a>Yield Ramp</h4><p>量产初期，工程师会把晶圆位置图、扫描测试、SRAM 失效记录、漏电分布、频率分布以及封装和 SLT 结果关联起来。</p>
+<p>如果失效集中在晶圆边缘，可以先排查工艺分布和探针接触。如果失效集中在同一台测试机的某个工位，则值得用已知良品交叉复测。把随机缺陷、系统性偏差和测试误判分开，才能决定该改工艺、设计还是测试条件。</p>
+<h4 id="Test-Cost-Optimization"><a href="#Test-Cost-Optimization" class="headerlink" title="Test Cost Optimization"></a>Test Cost Optimization</h4><p>假设单工位测试一颗芯片需要 120 秒，忽略上下料与复测，理论吞吐量只有 <strong>30 颗&#x2F;小时</strong>。一千万颗芯片就需要约 33 万个工位小时。实际产线上还要考虑并行测试数量、设备利用率和故障停机。</p>
+<p>提高每小时产出（UPH）时，团队会分析哪些测试项重复、哪些可以并行、哪些只需要对特定批次复测。删减测试前还要核对缺陷覆盖率、漏检率与误杀率，避免把节省的机时变成更高的售后成本。</p>
+<h3 id="失效分析与整机导入"><a href="#失效分析与整机导入" class="headerlink" title="失效分析与整机导入"></a>失效分析与整机导入</h3><h4 id="追踪失效原因，从系统异常到一颗过孔"><a href="#追踪失效原因，从系统异常到一颗过孔" class="headerlink" title="追踪失效原因，从系统异常到一颗过孔"></a>追踪失效原因，从系统异常到一颗过孔</h4><p>如果发现：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">某批次 SLT Fail Rate 异常</span><br></pre></td></tr></table></figure>
+
+<p>可能进入 Failure Analysis：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">SLT Log</span><br><span class="line"> ↓</span><br><span class="line">ATE Retest</span><br><span class="line"> ↓</span><br><span class="line">Shmoo</span><br><span class="line"> ↓</span><br><span class="line">Voltage/Frequency Sweep</span><br><span class="line"> ↓</span><br><span class="line">Scan Diagnosis</span><br><span class="line"> ↓</span><br><span class="line">Physical Localization</span><br><span class="line"> ↓</span><br><span class="line">X-Ray / EMMI / SEM / FIB</span><br></pre></td></tr></table></figure>
+
+<p>最后甚至可能定位到：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">某一层 Metal</span><br><span class="line">某一个 Via</span><br><span class="line">某个 SRAM Cell</span><br></pre></td></tr></table></figure>
+
+<p>所以一个表面上看起来是：</p>
+<blockquote>
+<p>Linux Stress Test Crash</p>
+</blockquote>
+<p>的问题，最后可能被证明是：</p>
+<blockquote>
+<p>Silicon Physical Defect。</p>
+</blockquote>
+<p>这就是 Post-Silicon Debug 最有意思也最复杂的地方之一。</p>
+<h4 id="EVT-DVT-PVT-与芯片阶段的关系"><a href="#EVT-DVT-PVT-与芯片阶段的关系" class="headerlink" title="EVT &#x2F; DVT &#x2F; PVT 与芯片阶段的关系"></a>EVT &#x2F; DVT &#x2F; PVT 与芯片阶段的关系</h4><p>芯片厂商交付样片时，整机厂也在推进自己的验证。各家里程碑略有差别，通常可以这样理解。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>整机团队关心的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EVT，工程验证</td>
+<td>原理图、供电、启动和关键功能能否跑通？</td>
+</tr>
+<tr>
+<td>DVT，设计验证</td>
+<td>整机在目标环境中是否满足性能、热设计与可靠性要求？</td>
+</tr>
+<tr>
+<td>PVT，生产验证</td>
+<td>工厂能否按预定节拍、工艺和测试流程稳定制造？</td>
+</tr>
+</tbody></table>
+<p>这里的 PVT 指生产验证，与时序分析中的工艺、电压、温度同名。芯片版本、固件和驱动的交付计划要与整机试产窗口对齐。</p>
+<h4 id="HVM：High-Volume-Manufacturing"><a href="#HVM：High-Volume-Manufacturing" class="headerlink" title="HVM：High Volume Manufacturing"></a>HVM：High Volume Manufacturing</h4><p>进入大规模量产（HVM）后，晶圆厂、封装测试厂、芯片厂商和整机厂仍需共享批次信息。某个批次的漏电分布发生偏移，即使暂时没有越过规格线，也值得结合工艺变更和整机功耗数据追踪。</p>
+<h4 id="不同团队如何协作"><a href="#不同团队如何协作" class="headerlink" title="不同团队如何协作"></a>不同团队如何协作</h4><p>可以把整个团队拆成：</p>
+<table>
+<thead>
+<tr>
+<th>团队</th>
+<th>主要职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Product</td>
+<td>产品定位、成本、上市时间</td>
+</tr>
+<tr>
+<td>System Architecture</td>
+<td>SoC 总体设计</td>
+</tr>
+<tr>
+<td>CPU Architecture</td>
+<td>CPU &#x2F; Cache</td>
+</tr>
+<tr>
+<td>NoC &#x2F; Memory</td>
+<td>Interconnect &#x2F; DDR &#x2F; QoS</td>
+</tr>
+<tr>
+<td>GPU &#x2F; NPU &#x2F; ISP</td>
+<td>Accelerator</td>
+</tr>
+<tr>
+<td>RTL Design</td>
+<td>Digital Logic</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>UVM &#x2F; Formal</td>
+</tr>
+<tr>
+<td>Analog &#x2F; PHY</td>
+<td>PLL &#x2F; DDR PHY &#x2F; SerDes</td>
+</tr>
+<tr>
+<td>DFT</td>
+<td>Scan &#x2F; MBIST &#x2F; ATPG</td>
+</tr>
+<tr>
+<td>Physical Design</td>
+<td>RTL-to-GDSII</td>
+</tr>
+<tr>
+<td>STA &#x2F; Signoff</td>
+<td>Timing &#x2F; Corner</td>
+</tr>
+<tr>
+<td>Power Integrity</td>
+<td>IR &#x2F; EM</td>
+</tr>
+<tr>
+<td>Package</td>
+<td>Package &#x2F; SI &#x2F; PI</td>
+</tr>
+<tr>
+<td>Firmware</td>
+<td>Boot &#x2F; Security &#x2F; PM</td>
+</tr>
+<tr>
+<td>BSP &#x2F; Kernel</td>
+<td>Linux &#x2F; Android</td>
+</tr>
+<tr>
+<td>Driver</td>
+<td>GPU &#x2F; NPU &#x2F; UFS &#x2F; Camera</td>
+</tr>
+<tr>
+<td>Performance</td>
+<td>CPU &#x2F; DDR &#x2F; Power</td>
+</tr>
+<tr>
+<td>Thermal</td>
+<td>DVFS &#x2F; Thermal Control</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>First Silicon</td>
+</tr>
+<tr>
+<td>Product Test</td>
+<td>ATE</td>
+</tr>
+<tr>
+<td>SLT</td>
+<td>System-Level Screening</td>
+</tr>
+<tr>
+<td>Yield</td>
+<td>Yield Ramp</td>
+</tr>
+<tr>
+<td>Reliability</td>
+<td>Qualification</td>
+</tr>
+<tr>
+<td>FA</td>
+<td>Failure Analysis</td>
+</tr>
+</tbody></table>
+<p>这也是为什么“芯片工程师”并不是一个单一岗位。</p>
+<h2 id="八、回到-Android：一帧画面背后的硬件"><a href="#八、回到-Android：一帧画面背后的硬件" class="headerlink" title="八、回到 Android：一帧画面背后的硬件"></a>八、回到 Android：一帧画面背后的硬件</h2><h3 id="怎样读懂一次调频"><a href="#怎样读懂一次调频" class="headerlink" title="怎样读懂一次调频"></a>怎样读懂一次调频</h3><p>回到开头的相机掉帧问题。如果系统日志显示 CPU 跑到了 3.2 GHz，我会先区分三个量。调度器估算的负载是多少？调频驱动请求了哪个工作点？硬件实际维持了多久？</p>
+<p>在一种常见的实现中，调度器提供负载信息，调频策略选择目标频率，驱动通过 SCMI 等接口向固件发出请求。固件结合温度、电流和供电限制，协调稳压器与时钟控制器。不同平台能读到的计数器不同，单看一个频率值很难定位瓶颈。</p>
+<table>
+<thead>
+<tr>
+<th>观察到的现象</th>
+<th>下一步查什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>相机线程已经唤醒，却迟迟没有运行</td>
+<td>调度延迟、锁竞争、所在 CPU 的负载</td>
+</tr>
+<tr>
+<td>线程准时提交了任务，缓冲区迟迟没有返回</td>
+<td>ISP 完成中断、同步栅栏、缓冲区队列</td>
+</tr>
+<tr>
+<td>只有录像和推理同时开启才掉帧</td>
+<td>DDR 带宽、NoC 仲裁、显示欠载计数</td>
+</tr>
+<tr>
+<td>冷机流畅，几分钟后开始卡顿</td>
+<td>温度曲线、功耗限制和实际频率</td>
+</tr>
+</tbody></table>
+<p>这些现象只能提供排查方向。固定场景，每次只改变一个条件，再对齐同一帧的事件，才能判断哪段等待真正影响了交付时间。</p>
+<h4 id="把真机结果带回架构评审"><a href="#把真机结果带回架构评审" class="headerlink" title="把真机结果带回架构评审"></a>把真机结果带回架构评审</h4><p>如果关闭推理后掉帧消失，可以继续降低推理频率，或者只改变输入分辨率，观察等待时间如何变化。若减少一次图像拷贝就能稳定达到目标，当前产品或许只需更新软件。如果实测流量持续超过设计预算，这组数据就值得带回下一代 SoC 的架构评审。</p>
+<h3 id="容易混淆的里程碑与术语"><a href="#容易混淆的里程碑与术语" class="headerlink" title="容易混淆的里程碑与术语"></a>容易混淆的里程碑与术语</h3><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>对应节点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RTL Freeze</td>
+<td>RTL 功能基本冻结。</td>
+</tr>
+<tr>
+<td>Netlist Freeze</td>
+<td>综合后的 Netlist 基本冻结。</td>
+</tr>
+<tr>
+<td>Signoff</td>
+<td>Timing &#x2F; Power &#x2F; Physical Verification 等最终签核。</td>
+</tr>
+<tr>
+<td>Tape-out</td>
+<td>最终 Layout 数据提交 Foundry。</td>
+</tr>
+<tr>
+<td>Wafer Out</td>
+<td>Wafer 制造完成。</td>
+</tr>
+<tr>
+<td>CP &#x2F; Wafer Sort</td>
+<td>封装前测试 Die。</td>
+</tr>
+<tr>
+<td>Package</td>
+<td>切割并封装。</td>
+</tr>
+<tr>
+<td>FT</td>
+<td>封装后 ATE Final Test。</td>
+</tr>
+<tr>
+<td>First Silicon &#x2F; 回片</td>
+<td>第一批真正的工程 Sample 到达研发团队。</td>
+</tr>
+<tr>
+<td>Bring-up</td>
+<td>让 silicon 从 Power &#x2F; Clock &#x2F; Boot 一步步工作。</td>
+</tr>
+<tr>
+<td>Characterization</td>
+<td>测 silicon 的真实 PVT &#x2F; Vmin &#x2F; Fmax &#x2F; Power Boundary。</td>
+</tr>
+<tr>
+<td>SLT</td>
+<td>在接近真实系统环境下运行软件和复杂 workload 做筛选。</td>
+</tr>
+<tr>
+<td>Qualification</td>
+<td>评估产品能否满足可靠性要求。</td>
+</tr>
+<tr>
+<td>MP &#x2F; HVM</td>
+<td>进入大规模量产。</td>
+</tr>
+</tbody></table>
+<h3 id="写在最后"><a href="#写在最后" class="headerlink" title="写在最后"></a>写在最后</h3><p>从最初的 4K 60 fps 需求，到真机上每隔 16.7 ms 交付一帧画面，中间经过了架构预算、逻辑验证、物理实现、制造测试和软件调优。对我来说，理解这条链路最有用的地方，是下次看到一帧超时，知道除了 CPU 频率，还能沿着数据经过的每个模块继续追问。</p>
+<h3 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h3><p>以下资料适合作为进一步阅读的官方入口：</p>
+<ol>
+<li><p><strong>Arm — SystemReady Pre-Silicon Compliance Testing</strong><br><br>介绍如何在 Tape-out 之前通过 Simulation &#x2F; Emulation 环境进行 SoC 系统架构合规和软件验证：<br><br><a target="_blank" rel="noopener" href="https://www.arm.com/architecture/system-architectures/systemready-compliance-program/pre-silicon">https://www.arm.com/architecture/system-architectures/systemready-compliance-program/pre-silicon</a></p>
+</li>
+<li><p><strong>Synopsys — Physical Implementation &#x2F; RTL-to-GDSII</strong><br><br>介绍现代数字芯片从 RTL 到 Physical Implementation、Timing &#x2F; Power Signoff 的完整实现流程：<br><br><a target="_blank" rel="noopener" href="https://www.synopsys.com/implementation-and-signoff/physical-implementation.html">https://www.synopsys.com/implementation-and-signoff/physical-implementation.html</a></p>
+</li>
+<li><p><strong>TSMC — Mask Services</strong><br><br>介绍从设计 GDS 到 Mask Data Preparation、OPC 和 Mask Manufacturing 的关系：<br><br><a target="_blank" rel="noopener" href="https://www.tsmc.com/english/dedicatedFoundry/services/mask_services">https://www.tsmc.com/english/dedicatedFoundry/services/mask_services</a></p>
+</li>
+<li><p><strong>Teradyne — System Level Test</strong><br><br>介绍 SLT 如何模拟最终用户环境，并补充 Wafer &#x2F; Package ATE Test 对复杂 SoC 系统交互的覆盖：<br><br><a target="_blank" rel="noopener" href="https://www.teradyne.com/system-level-test/">https://www.teradyne.com/system-level-test/</a></p>
+</li>
+<li><p><strong>Intel — Semiconductor Manufacturing &#x2F; Wafer Sort &#x2F; Packaging</strong><br><br>Intel 的公开制造资料展示了 Wafer Sort、Die Singulation、Packaging、Final Test 和 Binning 的基本关系：<br><br><a target="_blank" rel="noopener" href="https://www.intel.com/content/dam/www/public/us/en/documents/corporate-information/museum-transistors-to-transformations-brochure.pdf">https://www.intel.com/content/dam/www/public/us/en/documents/corporate-information/museum-transistors-to-transformations-brochure.pdf</a></p>
+</li>
+</ol>
+
+  </div>
+</article>
+
+
+
+    <div class="blog-post-comments">
+        <div id="giscus_thread"
+             data-giscus-light-theme="light"
+             data-giscus-dark-theme="dark">
+            <noscript>加载评论需要在浏览器启用 JavaScript 脚本支持。</noscript>
+        </div>
+    </div>
+
+
+
+        <footer id="footer">
+  <div class="footer-main">
+    <div class="footer-left">
+      Copyright &copy;
+      
+      
+      2017-2026
+      Jimmy Ho
+      <div class="footer-version">当前呈现版本：f48e1f90</div>
+    </div>
+    <div class="footer-right">
+      <nav>
+        <ul>
+          <li><a target="_blank" rel="noopener" href="https://status.jimmyho.net/">服务器状态</a></li><!--
+       --><li><a href="/sitemap.xml">网站地图</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <div class="footer-license">
+    除非<a target="_blank" rel="noopener" href="https://creativecommons.org/policies/#license">另有说明</a>，本网站内容均采用
+    <a target="_blank" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener">知识共享署名—非商业性使用—相同方式共享 4.0 国际许可协议（CC BY-NC-SA 4.0）</a>许可。
+  </div>
+</footer>
+
+    </div>
+    <div id="floating-menu" class="floating-menu">
+  <div id="floating-menu-actions" class="floating-menu-actions" aria-hidden="true">
+    
+    
+      <a class="floating-action" href="/2026/12/24/f2fs-fscrypt-encryption/" aria-label="下一篇" title="下一篇">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </a>
+    
+    <button id="floating-top" class="floating-action" type="button" aria-label="返回顶部" title="返回顶部" hidden>
+      <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+    </button>
+    
+      <button id="floating-share-toggle" class="floating-action" type="button" aria-label="分享文章" title="分享文章" data-share-title="一颗手机 ARM SoC 是怎样诞生的？从立项、流片、回片到量产" data-share-url="https://blog.jimmyho.net/2026/12/24/mobile-arm-soc-manufacturing-lifecycle/" data-share-copied="复制成功！">
+        <i class="fa-solid fa-share-alt" aria-hidden="true"></i>
+      </button>
+    
+    <button id="theme-toggle" class="floating-action" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+      <i class="fa-solid fa-sun" aria-hidden="true"></i>
+    </button>
+    <a class="floating-action" href="/" aria-label="首页" title="首页">
+      <i class="fa-solid fa-home" aria-hidden="true"></i>
+    </a>
+  </div>
+
+  <button id="floating-menu-toggle" class="theme-toggle" type="button" aria-label="菜单" title="菜单" aria-expanded="false" aria-controls="floating-menu-actions">
+    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+  </button>
+  <div id="floating-share-status" class="floating-share-status" role="status" aria-live="polite"></div>
+</div>
+
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/js/main.js"></script>
+
+
+<script src="/js/theme-toggle.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+<!-- Giscus Comments -->
+
+    <script type="text/javascript">
+      (function(){
+          var container = document.getElementById('giscus_thread');
+          if (!container) return;
+
+          var lightTheme = container.getAttribute('data-giscus-light-theme') || 'light';
+          var darkTheme = container.getAttribute('data-giscus-dark-theme') || 'dark';
+          var shouldLazyLoad = 'lazy' === 'lazy';
+          var hasLoaded = false;
+
+          function loadGiscus() {
+              if (hasLoaded) return;
+              hasLoaded = true;
+
+              var currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+              var script = document.createElement('script');
+
+              script.src = 'https://giscus.app/client.js';
+              script.setAttribute('data-repo', 'jimmypury/blog-comments');
+              script.setAttribute('data-repo-id', 'R_kgDOTWOXyQ');
+              script.setAttribute('data-category', 'Announcements');
+              script.setAttribute('data-category-id', 'DIC_kwDOTWOXyc4DBCtB');
+              script.setAttribute('data-mapping', 'pathname');
+              script.setAttribute('data-strict', '1');
+              script.setAttribute('data-reactions-enabled', '1');
+              script.setAttribute('data-emit-metadata', '0');
+              script.setAttribute('data-input-position', 'bottom');
+              script.setAttribute('data-theme', currentTheme === 'light' ? lightTheme : darkTheme);
+              script.setAttribute('data-lang', 'zh-CN');
+              script.setAttribute('crossorigin', 'anonymous');
+              script.async = true;
+
+              container.appendChild(script);
+          }
+
+          if (shouldLazyLoad && 'IntersectionObserver' in window) {
+              var observer = new IntersectionObserver(function(entries) {
+                  if (!entries.some(function(entry) { return entry.isIntersecting; })) return;
+
+                  observer.disconnect();
+                  loadGiscus();
+              }, { rootMargin: '1200px 0px' });
+
+              observer.observe(container);
+          } else {
+              loadGiscus();
+          }
+      }());
+  </script>
+
+
+
+  <script defer src="/lib/mermaid/mermaid.min.js"></script>
+  <script defer src="/js/diagrams.js"></script>
+
+
+</body>
+</html>

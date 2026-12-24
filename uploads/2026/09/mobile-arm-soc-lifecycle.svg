@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1070" width="800" height="1070" role="img" aria-labelledby="title desc">
+<title id="title">手机 SoC 从立项到量产</title><desc id="desc">设计和软件并行，流片后经过晶圆制造、封装测试，回片时软硬件汇合。硅后验证决定是否需要修改设计，合格后推进量产。</desc>
+<rect width="800" height="1070" fill="#f4f6f5" rx="20"/>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path fill="#45635e" d="M0 0L6 3L0 6Z"/></marker></defs>
+<g font-family="system-ui, sans-serif" text-anchor="middle">
+<rect x="40" y="24" width="720" height="100" rx="14" fill="#143d3b"/>
+<text x="400" y="65" fill="#fff" font-size="29" font-weight="700">产品定义与系统架构</text>
+<text x="400" y="102" fill="#fff" font-size="23" font-weight="500">性能目标 · 功耗预算 · 成本与交付时间</text>
+<text x="218" y="173" fill="#12594f" font-size="26" font-weight="700">硬件设计与制造</text>
+<rect x="48" y="196" width="340" height="100" rx="14" fill="#d5eee5"/>
+<text x="218" y="237" fill="#12594f" font-size="29" font-weight="700">逻辑设计与验证</text>
+<text x="218" y="274" fill="#12594f" font-size="23" font-weight="500">RTL · 模拟电路 · DFT</text>
+<path d="M218 296v30" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<rect x="48" y="331" width="340" height="100" rx="14" fill="#d5eee5"/>
+<text x="218" y="372" fill="#12594f" font-size="29" font-weight="700">物理实现与流片</text>
+<text x="218" y="409" fill="#12594f" font-size="23" font-weight="500">布局布线 · 签核 · 交付版图</text>
+<path d="M218 431v30" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<rect x="48" y="466" width="340" height="100" rx="14" fill="#d5eee5"/>
+<text x="218" y="507" fill="#12594f" font-size="29" font-weight="700">制造与封装测试</text>
+<text x="218" y="544" fill="#12594f" font-size="23" font-weight="500">晶圆加工 · CP · 封装 · FT</text>
+<path d="M218 566v26H400v26" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<text x="582" y="173" fill="#234c81" font-size="26" font-weight="700">软件与系统准备</text>
+<rect x="412" y="196" width="340" height="100" rx="14" fill="#dfe9f7"/>
+<text x="582" y="237" fill="#234c81" font-size="29" font-weight="700">虚拟平台开发</text>
+<text x="582" y="274" fill="#234c81" font-size="23" font-weight="500">寄存器模型 · 启动固件</text>
+<path d="M582 296v30" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<rect x="412" y="331" width="340" height="100" rx="14" fill="#dfe9f7"/>
+<text x="582" y="372" fill="#234c81" font-size="29" font-weight="700">原型验证</text>
+<text x="582" y="409" fill="#234c81" font-size="23" font-weight="500">引导程序 · 内核 · 驱动</text>
+<path d="M582 431v30" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<rect x="412" y="466" width="340" height="100" rx="14" fill="#dfe9f7"/>
+<text x="582" y="507" fill="#234c81" font-size="29" font-weight="700">准备样片调试</text>
+<text x="582" y="544" fill="#234c81" font-size="23" font-weight="500">测试板 · 用例 · 调试工具</text>
+<path d="M582 566v26H400v26" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<rect x="40" y="624" width="720" height="100" rx="14" fill="#143d3b"/>
+<text x="400" y="665" fill="#fff" font-size="29" font-weight="700">回片与首次启动</text>
+<text x="400" y="702" fill="#fff" font-size="23" font-weight="500">样片上电 · 读启动日志 · 初始化 DDR · 启动系统</text>
+<path d="M400 724v32" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<rect x="40" y="762" width="720" height="100" rx="14" fill="#d5eee5"/>
+<text x="400" y="803" fill="#12594f" font-size="29" font-weight="700">硅后验证与整机联调</text>
+<text x="400" y="840" fill="#12594f" font-size="23" font-weight="500">性能与功耗实测 · SLT · 可靠性验证</text>
+<path d="M400 862v69" stroke="#45635e" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<text x="213" y="904" fill="#994620" font-size="22" font-weight="600">异常时回查设计或软件</text>
+<text x="574" y="904" fill="#12594f" font-size="22" font-weight="600">通过验证后导入量产</text>
+<path d="M40 813H18V246H42" fill="none" stroke="#b76233" stroke-width="3" stroke-dasharray="8 6"/><path d="M46 246l-15 -8v16z" fill="#b76233"/>
+<rect x="40" y="940" width="720" height="100" rx="14" fill="#143d3b"/>
+<text x="400" y="981" fill="#fff" font-size="29" font-weight="700">量产与持续改进</text>
+<text x="400" y="1018" fill="#fff" font-size="23" font-weight="500">分档 · 良率提升 · 测试成本优化</text>
+</g></svg>
